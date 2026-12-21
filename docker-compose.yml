@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: nexus
+      POSTGRES_DB: nexus
+    ports:
+      - "5432:5432"
+    volumes:
+      - nexus_pg:/var/lib/postgresql/data
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgres://nexus:nexus@postgres:5432/nexus
+      ETH_RPC_URL: https://ethereum.publicnode.com
+      SOLANA_RPC_URL: https://api.mainnet-beta.solana.com
+      COSMOS_HUB_REST: https://cosmos-rest.publicnode.com
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+
+  adapters:
+    build:
+      context: ./services/adapters
+      dockerfile: Dockerfile
+    environment:
+      ADDR: ":8080"
+      ETH_RPC_URL: https://ethereum.publicnode.com
+      SOLANA_RPC_URL: https://api.mainnet-beta.solana.com
+      COSMOS_HUB_REST: https://cosmos-rest.publicnode.com
+    ports:
+      - "8080:8080"
+
+volumes:
+  nexus_pg:
