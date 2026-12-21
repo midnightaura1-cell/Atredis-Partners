@@ -22,6 +22,21 @@ export const metadata: Metadata = {
   title: "Nexus Security Lab",
   description:
     "Multichain blockchain intelligence and security platform for Bitcoin, Ethereum, Solana, and Cosmos.",
+  applicationName: "Nexus Security Lab",
+  manifest: "/manifest.webmanifest",
+  themeColor: "#0a1220",
+  appleWebApp: {
+    capable: true,
+    title: "Nexus Security Lab",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/icon-192.png", sizes: "192x192" }],
+  },
 };
 
 export default function RootLayout({
@@ -35,6 +50,11 @@ export default function RootLayout({
         className={`${display.variable} ${body.variable} ${mono.variable} antialiased`}
       >
         {children}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); }); }`,
+          }}
+        />
       </body>
     </html>
   );
