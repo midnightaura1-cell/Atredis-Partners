@@ -21,7 +21,7 @@ export function Header() {
       );
     };
     tick();
-    const id = window.setInterval(tick, 1000);
+    const id = window.setInterval(tick, 5000);
     return () => window.clearInterval(id);
   }, []);
 

@@ -2,17 +2,19 @@
  * Ethereum adapter — Proof-of-Stake account model + EVM.
  * Uses public JSON-RPC only. Never invent block numbers or gas prices.
  */
+import { fetchWithTimeout } from "../http";
 import type { AdapterResult, EthereumSummary } from "./types";
 
 const ETH_RPC =
   process.env.ETH_RPC_URL?.trim() || "https://ethereum.publicnode.com";
 
 async function ethCall<T>(method: string, params: unknown[] = []): Promise<T> {
-  const res = await fetch(ETH_RPC, {
+  const res = await fetchWithTimeout(ETH_RPC, {
     method: "POST",
+    timeoutMs: 4000,
+    revalidate: 20,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    next: { revalidate: 20 },
   });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} from Ethereum RPC`);
@@ -43,18 +45,16 @@ export async function fetchEthereumSummary(): Promise<
 > {
   const fetchedAt = new Date().toISOString();
   try {
-    const [blockHex, gasPrice, chainIdHex] = await Promise.all([
-      ethCall<string>("eth_blockNumber"),
+    const [block, gasPrice, chainIdHex] = await Promise.all([
+      ethCall<{ number: string; hash: string }>("eth_getBlockByNumber", [
+        "latest",
+        false,
+      ]),
       ethCall<string>("eth_gasPrice").catch(() => undefined),
       ethCall<string>("eth_chainId").catch(() => undefined),
     ]);
-    const latestBlock = hexToNumber(blockHex);
-    const block = await ethCall<{ hash: string }>("eth_getBlockByNumber", [
-      blockHex,
-      false,
-    ]);
-    if (!block?.hash) {
-      throw new Error("Missing block hash from Ethereum RPC");
+    if (!block?.hash || !block.number) {
+      throw new Error("Missing block from Ethereum RPC");
     }
     return {
       available: true,
@@ -63,7 +63,7 @@ export async function fetchEthereumSummary(): Promise<
       fetchedAt,
       consensusModel: "proof-of-stake-account-evm",
       data: {
-        latestBlock,
+        latestBlock: hexToNumber(block.number),
         latestBlockHash: block.hash,
         gasPriceWei: gasPrice,
         chainIdHex,

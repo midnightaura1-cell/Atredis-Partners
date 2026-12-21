@@ -2,6 +2,7 @@
  * Cosmos adapter — CometBFT / Cosmos SDK + IBC/ICS-20 awareness.
  * Each chain endpoint is queried separately. No universal bridge.
  */
+import { fetchWithTimeout } from "../http";
 import type {
   AdapterResult,
   CosmosChainSummary,
@@ -39,9 +40,10 @@ const ENDPOINTS: Endpoint[] = [
 
 async function fetchStatus(rest: string): Promise<CosmosChainSummary> {
   const url = `${rest.replace(/\/$/, "")}/cosmos/base/tendermint/v1beta1/blocks/latest`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
+    timeoutMs: 4000,
+    revalidate: 45,
     headers: { accept: "application/json" },
-    next: { revalidate: 20 },
   });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} from ${url}`);
@@ -156,9 +158,10 @@ export async function fetchIbcClientStates(restBase?: string): Promise<{
     "https://cosmos-rest.publicnode.com";
   const url = `${rest.replace(/\/$/, "")}/ibc/core/client/v1/client_states?pagination.limit=1`;
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
+      timeoutMs: 4000,
+      revalidate: 60,
       headers: { accept: "application/json" },
-      next: { revalidate: 60 },
     });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);

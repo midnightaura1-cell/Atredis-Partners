@@ -9,5 +9,12 @@ export async function GET() {
     buildOverview(),
     listAuditReports(),
   ]);
-  return NextResponse.json({ overview, audits });
+  return NextResponse.json(
+    { overview, audits },
+    {
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=45",
+      },
+    },
+  );
 }

@@ -3,6 +3,7 @@
  * Never invent prices — unavailable quotes stay null.
  */
 import type { MarketQuote } from "./adapters/types";
+import { fetchWithTimeout } from "./http";
 
 const COINGECKO = "https://api.coingecko.com/api/v3";
 
@@ -40,9 +41,10 @@ export async function fetchMarketQuotes(): Promise<{
   const ids = ASSETS.map((a) => a.id).join(",");
   const url = `${COINGECKO}/coins/markets?vs_currency=usd&ids=${ids}&price_change_percentage=24h`;
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
+      timeoutMs: 4000,
+      revalidate: 90,
       headers: { accept: "application/json" },
-      next: { revalidate: 60 },
     });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status} from CoinGecko`);

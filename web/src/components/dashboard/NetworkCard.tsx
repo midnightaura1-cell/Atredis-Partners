@@ -13,7 +13,7 @@ export function NetworkCard({ network }: { network: NetworkCardView }) {
   return (
     <Link
       href={`/networks/${network.chainId}`}
-      className="panel block p-4 transition hover:border-blue-500/40 hover:shadow-[0_0_30px_rgba(59,130,246,0.12)]"
+      className="panel block p-4 transition-colors hover:border-blue-500/50"
     >
       <div className="flex items-start justify-between gap-3">
         <div>

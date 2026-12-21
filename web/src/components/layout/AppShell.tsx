@@ -19,11 +19,11 @@ export function AppShell({
   alertNote = "Counts reflect verified audit findings in the archive only — not invented alerts.",
 }: Props) {
   return (
-    <div className="flex min-h-screen bg-nexus-grid text-slate-100">
+    <div className="flex min-h-screen bg-[#070b14] text-slate-100">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header />
-        <main className="flex-1 overflow-y-auto p-6 animate-fadeUp">
+        <main className="flex-1 overflow-y-auto p-6">
           {children}
         </main>
         <StatusBar

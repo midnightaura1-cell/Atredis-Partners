@@ -14,8 +14,10 @@ body {
 
 body {
   color: var(--foreground);
-  background: var(--background);
+  background: #070b14;
   font-family: var(--font-body), system-ui, sans-serif;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -36,7 +38,7 @@ body {
 
 @layer utilities {
   .panel {
-    @apply rounded-xl border border-nexus-border bg-nexus-panel/90 backdrop-blur-sm;
+    @apply rounded-xl border border-nexus-border bg-[#0d1524];
   }
   .metric {
     @apply font-mono tabular-nums tracking-tight;

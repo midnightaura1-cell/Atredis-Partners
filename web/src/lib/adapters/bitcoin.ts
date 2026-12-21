@@ -3,14 +3,16 @@
  * Data sourced from public Blockstream / mempool.space APIs only.
  * Never invent tip height, mempool, or UTXO figures.
  */
+import { fetchWithTimeout } from "../http";
 import type { AdapterResult, BitcoinSummary } from "./types";
 
 const BLOCKSTREAM = "https://blockstream.info/api";
 const MEMPOOL = "https://mempool.space/api";
 
 async function fetchText(url: string): Promise<string> {
-  const res = await fetch(url, {
-    next: { revalidate: 30 },
+  const res = await fetchWithTimeout(url, {
+    timeoutMs: 4000,
+    revalidate: 45,
     headers: { accept: "text/plain, application/json" },
   });
   if (!res.ok) {
@@ -20,8 +22,9 @@ async function fetchText(url: string): Promise<string> {
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, {
-    next: { revalidate: 30 },
+  const res = await fetchWithTimeout(url, {
+    timeoutMs: 4000,
+    revalidate: 45,
     headers: { accept: "application/json" },
   });
   if (!res.ok) {
@@ -36,7 +39,6 @@ export async function fetchBitcoinSummary(): Promise<
   const fetchedAt = new Date().toISOString();
   const source = `${BLOCKSTREAM} + ${MEMPOOL}`;
   try {
-    // Blockstream tip height/hash endpoints return raw text, not JSON objects.
     const [tipHeightRaw, tipHash, mempool] = await Promise.all([
       fetchText(`${BLOCKSTREAM}/blocks/tip/height`),
       fetchText(`${BLOCKSTREAM}/blocks/tip/hash`),

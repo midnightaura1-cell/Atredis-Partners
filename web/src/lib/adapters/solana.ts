@@ -2,17 +2,19 @@
  * Solana adapter — Solana runtime / slot model (not EVM).
  * Uses public Solana JSON-RPC only. Never invent slot or txn counts.
  */
+import { fetchWithTimeout } from "../http";
 import type { AdapterResult, SolanaSummary } from "./types";
 
 const SOL_RPC =
   process.env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
 
 async function solCall<T>(method: string, params: unknown[] = []): Promise<T> {
-  const res = await fetch(SOL_RPC, {
+  const res = await fetchWithTimeout(SOL_RPC, {
     method: "POST",
+    timeoutMs: 4000,
+    revalidate: 20,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    next: { revalidate: 20 },
   });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} from Solana RPC`);
