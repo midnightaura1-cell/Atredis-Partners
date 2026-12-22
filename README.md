@@ -49,17 +49,29 @@ go run ./cmd/server
 docker compose up --build
 ```
 
+## Nexus Wallet window
+
+Open `/nexus-wallet` to launch a separate installable app for each token, all connected to the same Nexus account:
+
+- `/nexus-wallet/ibc` — IBC / Cosmos Hub
+- `/nexus-wallet/bitcoin` — Bitcoin
+- `/nexus-wallet/ethereum` — Ethereum
+- `/nexus-wallet/solana` — Solana
+- `/nexus-wallet/fiat` — Fiat
+
+Each app shows live balances, send, receive, buy quotes, sell quotes, and swaps for that token only. Fiat quotes are live market conversions. Bitcoin, Ethereum, and Solana fiat buy opens the normal Link buy checkout for that asset and amount. That page does not prefill the wallet address, so the wallet shows the address to paste when Link asks for it. Cosmos fiat buy stays on the Meld widget because Stripe does not offer ATOM. A checkout is not a fill. The balance changes only after the chain shows the deposit. Fiat sell stays unavailable. Swap execution is limited to live Jupiter and ParaSwap quotes after explicit approval. Cosmos swaps show a live Osmosis quote and do not bridge funds.
+
+Nexus Fiat at `/nexus-wallet/fiat` can connect a supported US bank instantly through Stripe Financial Connections when `STRIPE_SECRET_KEY` and `STRIPE_PUBLISHABLE_KEY` are set. The user signs in to the bank, and Stripe can verify that account during the connection. Manual routing and account entry remains available and uses micro-deposits, which Stripe says usually take 1 to 2 business days. Micro-deposit arrival cannot be made instant. The fiat balance rises only after Stripe reports an authorized deposit settled, which Stripe says typically takes about 4 business days. If the Stripe keys are missing, the bank is not marked connected and the fiat balance stays $0.00. Buying crypto from that fiat balance stays closed, and the balance is not charged, because no venue can spend it and deliver coins to the wallet. Full account and routing numbers are encrypted on the server and are not returned by the API.
+
 ## Embedded wallet (mainnet)
 
-Nexus includes a Phantom-style embedded wallet backed by **Turnkey MPC** and `@turnkey/react-wallet-kit`. When Auth Proxy is configured, users log in with Turnkey, create embedded wallets, connect native MetaMask/Phantom wallets, and sign with the kit. Private keys and signing shares never reach the frontend and are never stored in ordinary database fields. Seed-phrase import/export is not offered.
+Nexus includes a Phantom-style embedded wallet. The server creates accounts and signs transactions. Private keys are encrypted at rest, never returned by APIs, and never reach the frontend. Seed-phrase import/export is not offered.
 
 - Mainnets: Bitcoin mainnet, Ethereum mainnet, Solana mainnet, Cosmos Hub `cosmoshub-4`
-- BTC/ETH/SOL transfers require explicit approval and stay rate-limited
-- React kit needs public `TURNKEY_ORGANIZATION_ID` and `TURNKEY_AUTH_PROXY_CONFIG_ID` (Turnkey Dashboard → Embedded Wallets → Configuration)
-- Server-side provisioning still uses `TURNKEY_API_PUBLIC_KEY` and `TURNKEY_API_PRIVATE_KEY` when Auth Proxy is unset
-- Without Turnkey credentials, provisioning fails closed — addresses/balances are never fabricated
-- Cosmos transfers remain disabled until bank/IBC signing is end-to-end verified
-- Mainnet wallet flows are not claimed verified until deposits, balances, signing, broadcast, and tracking are tested with real Turnkey accounts
+- Transfers require explicit approval and stay rate-limited
+- Addresses and balances come from provisioned accounts and live mainnet RPCs — nothing is fabricated
+- Cosmos bank and IBC sends are implemented and are not marked end-to-end verified
+- Mainnet wallet flows are not claimed verified until deposits, balances, signing, broadcast, and tracking are tested
 
 ## Disclaimer
 

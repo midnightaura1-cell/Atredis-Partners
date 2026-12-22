@@ -2,6 +2,7 @@ import { sql } from "../db";
 import { fetchMarketQuotes } from "../markets";
 import { validateAddress } from "./address";
 import { formatAtomic, parseDecimalToAtomic } from "./amounts";
+import { validateIbcReceiver } from "./ibc";
 import type { WalletUser } from "./auth";
 import { writeAudit } from "./audit";
 import { getWalletAdapter } from "./chains";
@@ -10,7 +11,6 @@ import {
   CHAIN_CONFIGS,
   MAINNET_TRANSFERS_ENABLED,
   type WalletChain,
-  turnkeyConfigured,
 } from "./config";
 import { newId, newNonce } from "./crypto";
 import { listUserAccounts } from "./portfolio";
@@ -61,29 +61,23 @@ export async function createIntent(input: {
   amount: string;
   clientRequestId: string;
   ip?: string | null;
+  denom?: string;
+  sourceChannel?: string;
 }): Promise<TxIntent> {
   if (!MAINNET_TRANSFERS_ENABLED) {
     throw new Error("Mainnet transfers are disabled");
   }
-  if (!turnkeyConfigured()) {
-    throw new Error(
-      "Turnkey MPC is not configured. Transfers cannot be prepared.",
-    );
-  }
   if (input.user.wallet_status !== "provisioned") {
     throw new Error("Wallet is not provisioned");
-  }
-  if (input.chain === "cosmos") {
-    throw new Error(
-      "Cosmos transfers are not end-to-end verified yet and remain disabled.",
-    );
   }
 
   await assertRateLimit(`intent:${input.user.id}`, 20, 60 * 60 * 1000);
 
   const cfg = CHAIN_CONFIGS[input.chain];
   assertWalletNetwork(input.chain, cfg.network);
-  validateAddress(input.chain, input.toAddress);
+  const ibc = input.chain === "cosmos" && Boolean(input.sourceChannel);
+  if (ibc) validateIbcReceiver(input.toAddress);
+  else validateAddress(input.chain, input.toAddress);
 
   const accounts = await listUserAccounts(input.user.id);
   const account = accounts.find((a) => a.chain === input.chain);
@@ -93,29 +87,52 @@ export async function createIntent(input: {
     throw new Error("Recipient cannot be the sender address");
   }
 
-  const amountAtomic = parseDecimalToAtomic(input.amount, cfg.decimals);
-  if (amountAtomic > cfg.maxSendAtomic) {
+  const denom = input.chain === "cosmos" ? input.denom?.trim() || "uatom" : cfg.nativeAsset;
+  const knownDecimals =
+    input.chain !== "cosmos" || denom === "uatom" ? cfg.decimals : null;
+  const amountAtomic =
+    knownDecimals == null
+      ? (() => {
+          if (!/^\d+$/.test(input.amount.trim())) {
+            throw new Error(
+              "IBC token amounts must be integer atomic units until decimals are known",
+            );
+          }
+          const atomic = BigInt(input.amount.trim());
+          if (atomic <= 0n) throw new Error("Amount must be greater than zero");
+          return atomic;
+        })()
+      : parseDecimalToAtomic(input.amount, knownDecimals);
+  if (
+    (input.chain !== "cosmos" || denom === "uatom") &&
+    amountAtomic > cfg.maxSendAtomic
+  ) {
     throw new Error("Amount exceeds per-transaction withdrawal limit");
   }
-  const sentToday = await dailySentAtomic(input.user.id, input.chain);
-  if (sentToday + amountAtomic > cfg.dailySendLimitAtomic) {
-    throw new Error("Amount exceeds daily withdrawal limit");
+  if (input.chain !== "cosmos" || denom === "uatom") {
+    const sentToday = await dailySentAtomic(input.user.id, input.chain);
+    if (sentToday + amountAtomic > cfg.dailySendLimitAtomic) {
+      throw new Error("Amount exceeds daily withdrawal limit");
+    }
   }
 
   const adapter = getWalletAdapter(input.chain);
-  const balance = await adapter.getBalance(account.address);
-  if (!balance.available || balance.atomic == null) {
-    throw new Error(balance.error || "Unable to read live balance");
-  }
-
   const unsigned = await adapter.buildUnsignedTransfer({
     from: account.address,
     to: input.toAddress.trim(),
     amountAtomic,
+    denom: input.chain === "cosmos" ? denom : undefined,
+    sourceChannel: ibc ? input.sourceChannel : undefined,
   });
 
-  if (BigInt(balance.atomic) < amountAtomic + BigInt(unsigned.feeAtomic)) {
-    throw new Error("Insufficient balance for amount + network fee");
+  if (input.chain !== "cosmos") {
+    const balance = await adapter.getBalance(account.address);
+    if (!balance.available || balance.atomic == null) {
+      throw new Error(balance.error || "Unable to read live balance");
+    }
+    if (BigInt(balance.atomic) < amountAtomic + BigInt(unsigned.feeAtomic)) {
+      throw new Error("Insufficient balance for amount + network fee");
+    }
   }
 
   const markets = await fetchMarketQuotes();
@@ -139,11 +156,13 @@ export async function createIntent(input: {
       input.user.id,
       input.chain,
       cfg.network,
-      cfg.nativeAsset,
+      input.chain === "cosmos" && denom !== "uatom" ? denom : cfg.nativeAsset,
       account.address,
       input.toAddress.trim(),
       amountAtomic.toString(),
-      formatAtomic(amountAtomic, cfg.decimals),
+      knownDecimals == null
+        ? amountAtomic.toString()
+        : formatAtomic(amountAtomic, knownDecimals),
       unsigned.feeAtomic,
       unsigned.feeDisplay,
       unsigned.feeAsset,

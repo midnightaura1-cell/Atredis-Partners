@@ -1,0 +1,14 @@
+{
+  "name": "Nexus Fiat",
+  "short_name": "Fiat",
+  "description": "Fiat account connected to Nexus",
+  "start_url": "/nexus-wallet/fiat",
+  "scope": "/nexus-wallet/fiat",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#0a1220",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

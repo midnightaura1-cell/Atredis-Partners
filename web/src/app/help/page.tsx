@@ -23,10 +23,19 @@ export default function HelpPage() {
             adapters live under <code className="text-cyan-300">services/adapters</code>.
           </p>
           <p>
-            The embedded wallet uses Turnkey MPC on Bitcoin, Ethereum, Solana,
-            and Cosmos Hub mainnet. Transfers require explicit approval. Cosmos
-            sends stay disabled until signing is verified. Seed phrases are never
-            shown.
+            The embedded wallet signs on the Nexus server for Bitcoin, Ethereum,
+            Solana, and Cosmos Hub mainnet. Transfers require explicit approval.
+            Private keys and seed phrases are never shown. Separate installable
+            apps are at <code className="text-cyan-300">/nexus-wallet/ibc</code>,{" "}
+            <code className="text-cyan-300">/nexus-wallet/bitcoin</code>,{" "}
+            <code className="text-cyan-300">/nexus-wallet/ethereum</code>, and{" "}
+            <code className="text-cyan-300">/nexus-wallet/solana</code>. Each app
+            uses the same Nexus account. Nexus Fiat is at{" "}
+            <code className="text-cyan-300">/nexus-wallet/fiat</code>. A bank
+            account is connected only after micro-deposit verification, and the
+            fiat balance changes only after the bank rail reports a deposit
+            settled. Instant connect signs in to the bank through Stripe.
+            Manual micro-deposits are the fallback and are not instant.
           </p>
         </section>
       </div>

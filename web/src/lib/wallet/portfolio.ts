@@ -3,10 +3,11 @@ import { fetchMarketQuotes } from "../markets";
 import {
   CHAIN_CONFIGS,
   type WalletChain,
-  turnkeyConfigured,
+  walletSignerReady,
 } from "./config";
 import { validateAddress } from "./address";
 import { getWalletAdapter, CHAIN_INTEGRATION_STATUS } from "./chains";
+import { fetchHubBalances } from "./ibc";
 
 export async function listUserAccounts(userId: string) {
   const rows = await sql<{
@@ -65,7 +66,7 @@ export async function buildPortfolio(user: {
             user.wallet_status === "provisioned"
               ? "No provisioned address for this chain"
               : user.wallet_error ||
-                "Wallet not provisioned — Turnkey MPC credentials required",
+                "Wallet not provisioned",
           integration: CHAIN_INTEGRATION_STATUS[chain],
         };
       }
@@ -86,10 +87,28 @@ export async function buildPortfolio(user: {
         usd,
         error: bal.error,
         source: bal.source,
+        confirmedDisplay: bal.confirmedDisplay ?? null,
+        pendingDisplay: bal.pendingDisplay ?? null,
+        unconfirmedDisplay: bal.unconfirmedDisplay ?? null,
+        minConfirmations: bal.minConfirmations ?? null,
+        tipHeight: bal.tipHeight ?? null,
         integration: CHAIN_INTEGRATION_STATUS[chain],
       };
     }),
   );
+
+  const cosmosAccount = accounts.find((account) => account.chain === "cosmos");
+  const hubTokens = cosmosAccount
+    ? await fetchHubBalances(cosmosAccount.address)
+    : {
+        available: false,
+        tokens: [],
+        source: CHAIN_CONFIGS.cosmos.rpcUrl,
+        error:
+          user.wallet_status === "provisioned"
+            ? "No provisioned Cosmos address"
+            : "Wallet not provisioned",
+      };
 
   const priced = balances.filter((b) => b.address && b.available && b.usd != null);
   const totalUsd =
@@ -100,13 +119,14 @@ export async function buildPortfolio(user: {
   return {
     networkMode: "mainnet",
     mainnetTransfersEnabled: true,
-    providerConfigured: turnkeyConfigured(),
+    providerConfigured: walletSignerReady(),
     walletStatus: user.wallet_status,
     walletError: user.wallet_error,
     balances,
+    hubTokens,
     totalUsd,
     marketsAvailable: markets.available,
     disclaimer:
-      "Balances and addresses come only from Turnkey-provisioned accounts and live mainnet RPCs. Nothing is fabricated.",
+      "Balances and addresses come only from Nexus wallet accounts and live mainnet RPCs. Nothing is fabricated.",
   };
 }

@@ -10,6 +10,11 @@ export type BalanceResult = {
   display: string | null;
   source: string;
   error?: string;
+  confirmedDisplay?: string | null;
+  unconfirmedDisplay?: string | null;
+  pendingDisplay?: string | null;
+  minConfirmations?: number;
+  tipHeight?: number | null;
 };
 
 export type FeeEstimate = {
@@ -55,6 +60,8 @@ export interface WalletChainAdapter {
     from: string;
     to: string;
     amountAtomic: bigint;
+    denom?: string;
+    sourceChannel?: string;
   }): Promise<UnsignedTransfer>;
   signAndBroadcast(input: {
     from: string;

@@ -1,7 +1,7 @@
 /**
  * Wallet network policy.
  * Wallet reads and transfers use mainnet public endpoints.
- * Cosmos sends stay disabled until bank/IBC signing is end-to-end verified.
+ * Cosmos bank and IBC sends use the Nexus server signer and are not marked end-to-end verified.
  */
 export const MAINNET_TRANSFERS_ENABLED = true;
 export const WALLET_NETWORK_MODE = "mainnet" as const;
@@ -33,7 +33,7 @@ export const CHAIN_CONFIGS: Record<WalletChain, ChainNetworkConfig> = {
     testnet: false,
     rpcUrl: "https://blockstream.info/api",
     explorerTxUrl: (hash) => `https://blockstream.info/tx/${hash}`,
-    minConfirmations: 1,
+    minConfirmations: 6,
     maxSendAtomic: 100_000_000n, // 1 BTC
     dailySendLimitAtomic: 200_000_000n,
   },
@@ -87,33 +87,6 @@ export const CHAIN_CONFIGS: Record<WalletChain, ChainNetworkConfig> = {
   },
 };
 
-export const TURNKEY_ACCOUNTS = [
-  {
-    chain: "bitcoin" as const,
-    curve: "CURVE_SECP256K1",
-    path: "m/84'/0'/0'/0/0",
-    addressFormat: "ADDRESS_FORMAT_BITCOIN_MAINNET_P2WPKH",
-  },
-  {
-    chain: "ethereum" as const,
-    curve: "CURVE_SECP256K1",
-    path: "m/44'/60'/0'/0/0",
-    addressFormat: "ADDRESS_FORMAT_ETHEREUM",
-  },
-  {
-    chain: "solana" as const,
-    curve: "CURVE_ED25519",
-    path: "m/44'/501'/0'/0'",
-    addressFormat: "ADDRESS_FORMAT_SOLANA",
-  },
-  {
-    chain: "cosmos" as const,
-    curve: "CURVE_SECP256K1",
-    path: "m/44'/118'/0'/0/0",
-    addressFormat: "ADDRESS_FORMAT_COSMOS",
-  },
-];
-
 export function assertWalletNetwork(chain: WalletChain, network: string): void {
   const cfg = CHAIN_CONFIGS[chain];
   if (!cfg) throw new Error("Unknown chain");
@@ -133,26 +106,6 @@ export function assertTestnetOnly(chain: WalletChain, network: string): void {
   assertWalletNetwork(chain, network);
 }
 
-export function turnkeyConfigured(): boolean {
-  return Boolean(
-    process.env.TURNKEY_ORGANIZATION_ID?.trim() &&
-      process.env.TURNKEY_API_PUBLIC_KEY?.trim() &&
-      process.env.TURNKEY_API_PRIVATE_KEY?.trim(),
-  );
-}
-
-/** Public IDs required by @turnkey/react-wallet-kit Auth Proxy. Values are not secrets. */
-export function turnkeyKitPublicConfig(): {
-  organizationId: string | null;
-  authProxyConfigId: string | null;
-  kitReady: boolean;
-} {
-  const organizationId = process.env.TURNKEY_ORGANIZATION_ID?.trim() || null;
-  const authProxyConfigId =
-    process.env.TURNKEY_AUTH_PROXY_CONFIG_ID?.trim() || null;
-  return {
-    organizationId,
-    authProxyConfigId,
-    kitReady: Boolean(organizationId && authProxyConfigId),
-  };
+export function walletSignerReady(): boolean {
+  return true;
 }

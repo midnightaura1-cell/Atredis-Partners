@@ -26,6 +26,8 @@ export async function POST(request: Request) {
       toAddress?: string;
       amount?: string;
       clientRequestId?: string;
+      denom?: string;
+      sourceChannel?: string;
     };
     if (!body.chain || !body.toAddress || !body.amount || !body.clientRequestId) {
       return jsonError("chain, toAddress, amount, and clientRequestId required");
@@ -37,6 +39,8 @@ export async function POST(request: Request) {
       amount: body.amount,
       clientRequestId: body.clientRequestId,
       ip: clientIp(request),
+      denom: body.denom,
+      sourceChannel: body.sourceChannel,
     });
     return Response.json({ ok: true, intent });
   } catch (error) {

@@ -28,6 +28,11 @@ type Portfolio = {
     display: string | null;
     usd: number | null;
     error?: string;
+    confirmedDisplay?: string | null;
+    pendingDisplay?: string | null;
+    unconfirmedDisplay?: string | null;
+    minConfirmations?: number | null;
+    tipHeight?: number | null;
   }>;
 };
 
@@ -51,6 +56,7 @@ type Intent = {
 
 export function WalletApp() {
   const [user, setUser] = useState<User | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"login" | "register">("register");
@@ -74,26 +80,30 @@ export function WalletApp() {
     portfolio?.walletStatus === "provisioned";
 
   const refresh = useCallback(async () => {
-    const me = await fetch("/api/wallet/me", { cache: "no-store" });
-    if (!me.ok) {
-      setUser(null);
-      setPortfolio(null);
-      setIntents([]);
-      return;
-    }
-    const meJson = await me.json();
-    setUser(meJson.user);
-    const [p, h] = await Promise.all([
-      fetch("/api/wallet/portfolio", { cache: "no-store" }),
-      fetch("/api/wallet/intents", { cache: "no-store" }),
-    ]);
-    if (p.ok) {
-      const pj = await p.json();
-      setPortfolio(pj.portfolio);
-    }
-    if (h.ok) {
-      const hj = await h.json();
-      setIntents(hj.intents ?? []);
+    try {
+      const me = await fetch("/api/wallet/me", { cache: "no-store" });
+      if (!me.ok) {
+        setUser(null);
+        setPortfolio(null);
+        setIntents([]);
+        return;
+      }
+      const meJson = await me.json();
+      setUser(meJson.user);
+      const [p, h] = await Promise.all([
+        fetch("/api/wallet/portfolio", { cache: "no-store" }),
+        fetch("/api/wallet/intents", { cache: "no-store" }),
+      ]);
+      if (p.ok) {
+        const pj = await p.json();
+        setPortfolio(pj.portfolio);
+      }
+      if (h.ok) {
+        const hj = await h.json();
+        setIntents(hj.intents ?? []);
+      }
+    } finally {
+      setSessionReady(true);
     }
   }, []);
 
@@ -206,6 +216,10 @@ export function WalletApp() {
     });
   }
 
+  if (!sessionReady) {
+    return <p className="text-sm text-slate-400">Checking wallet session…</p>;
+  }
+
   if (!user) {
     return (
       <div className="mx-auto max-w-md space-y-6">
@@ -214,8 +228,8 @@ export function WalletApp() {
             Embedded Wallet
           </h2>
           <p className="mt-2 text-sm text-slate-400">
-            Register or sign in. Wallets are provisioned by Turnkey MPC after
-            account creation — no seed phrase is shown or stored in Nexus.
+            Register or sign in. Nexus creates the wallet on the server after
+            account creation. No seed phrase is shown.
           </p>
         </div>
         <form onSubmit={submitAuth} className="panel space-y-4 p-5">
@@ -295,9 +309,7 @@ export function WalletApp() {
           <p>{portfolio.disclaimer}</p>
           <p>
             Provider:{" "}
-            {portfolio.providerConfigured
-              ? "Turnkey configured"
-              : "Turnkey not configured — addresses will not be invented"}
+            Nexus server signer
           </p>
           <p>Wallet status: {portfolio.walletStatus}</p>
           {portfolio.walletError ? (
@@ -330,6 +342,14 @@ export function WalletApp() {
             <div className="mt-2 break-all font-mono text-[11px] text-slate-500">
               {b.address || "No address provisioned"}
             </div>
+            {b.chain === "bitcoin" && b.available ? (
+              <div className="mt-2 space-y-1 text-[11px] text-slate-400">
+                <p>Confirmed ({b.minConfirmations ?? 6}+): {b.confirmedDisplay ?? b.display} BTC</p>
+                <p>Below {b.minConfirmations ?? 6} confirmations: {b.pendingDisplay ?? "0"} BTC</p>
+                <p>Mempool unconfirmed: {b.unconfirmedDisplay ?? "0"} BTC</p>
+                <p>Tip height: {b.tipHeight ?? "Unavailable"}</p>
+              </div>
+            ) : null}
             {b.error ? (
               <p className="mt-2 text-[11px] text-amber-300">{b.error}</p>
             ) : null}
@@ -342,8 +362,7 @@ export function WalletApp() {
           <h3 className="font-display text-lg text-white">Send</h3>
           {!walletReady ? (
             <p className="text-sm text-amber-300">
-              Transfers stay disabled until Turnkey provisions real mainnet
-              addresses.
+              Transfers stay disabled until the wallet is provisioned.
             </p>
           ) : null}
           <form onSubmit={prepareSend} className="space-y-3">
@@ -355,7 +374,7 @@ export function WalletApp() {
               <option value="bitcoin">Bitcoin</option>
               <option value="ethereum">Ethereum</option>
               <option value="solana">Solana</option>
-              <option value="cosmos">Cosmos Hub (sends disabled)</option>
+              <option value="cosmos">Cosmos Hub / IBC</option>
             </select>
             <input
               className="w-full rounded-lg border border-nexus-border bg-black/40 px-3 py-2 text-sm"
@@ -372,7 +391,7 @@ export function WalletApp() {
               required
             />
             <button
-              disabled={busy || !walletReady || sendChain === "cosmos"}
+              disabled={busy || !walletReady}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white disabled:opacity-50"
             >
               Review transfer
@@ -443,7 +462,7 @@ export function WalletApp() {
             </div>
           ) : (
             <p className="text-sm text-slate-500">
-              Deposit addresses appear only after Turnkey provisioning.
+              Deposit addresses appear only after wallet provisioning.
             </p>
           )}
         </section>

@@ -34,9 +34,18 @@ export function OverviewDashboard({
             {overview.disclaimer}
           </p>
         </div>
-        <div className="text-xs text-slate-500">
-          Last fetch:{" "}
-          <span className="font-mono text-slate-300">{overview.fetchedAt}</span>
+        <div className="flex items-center gap-3 text-xs text-slate-500">
+          <Link
+            href="/nexus-wallet"
+            target="_blank"
+            className="rounded-lg border border-nexus-border px-3 py-1.5 text-cyan-300"
+          >
+            Open wallet apps
+          </Link>
+          <span>
+            Last fetch:{" "}
+            <span className="font-mono text-slate-300">{overview.fetchedAt}</span>
+          </span>
         </div>
       </div>
 

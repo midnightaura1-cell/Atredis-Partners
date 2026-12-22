@@ -2,7 +2,7 @@ import * as bitcoin from "bitcoinjs-lib";
 import { fetchWithTimeout } from "../../http";
 import { formatAtomic } from "../amounts";
 import { CHAIN_CONFIGS } from "../config";
-import { mpcProvider } from "../turnkey";
+import { mpcProvider } from "../signer";
 import type {
   BalanceResult,
   BroadcastResult,
@@ -19,13 +19,36 @@ type Utxo = {
   txid: string;
   vout: number;
   value: number;
-  status?: { confirmed?: boolean };
+  status?: { confirmed?: boolean; block_height?: number };
 };
+
+export function bitcoinConfirmations(
+  tipHeight: number,
+  blockHeight: number | undefined,
+  confirmed: boolean,
+): number {
+  if (!confirmed || blockHeight == null || !Number.isFinite(tipHeight)) return 0;
+  return Math.max(0, tipHeight - blockHeight + 1);
+}
+
+async function tipHeight(): Promise<number> {
+  const raw = await (
+    await fetchWithTimeout(`${CFG.rpcUrl}/blocks/tip/height`, {
+      timeoutMs: 5000,
+      revalidate: 0,
+      cache: "no-store",
+    })
+  ).text();
+  const height = Number(raw.trim());
+  if (!Number.isFinite(height)) throw new Error("Bitcoin tip height unavailable");
+  return height;
+}
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetchWithTimeout(url, {
     timeoutMs: 6000,
-    revalidate: 15,
+    revalidate: 0,
+    cache: "no-store",
     headers: { accept: "application/json" },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);
@@ -38,24 +61,38 @@ export const bitcoinWalletAdapter: WalletChainAdapter = {
   async getBalance(address: string): Promise<BalanceResult> {
     const source = `${CFG.rpcUrl}/address/${address}`;
     try {
-      const data = await getJson<{
-        chain_stats: { funded_txo_sum: number; spent_txo_sum: number };
-        mempool_stats: { funded_txo_sum: number; spent_txo_sum: number };
-      }>(source);
-      const confirmed =
-        data.chain_stats.funded_txo_sum - data.chain_stats.spent_txo_sum;
-      const pending =
-        data.mempool_stats.funded_txo_sum - data.mempool_stats.spent_txo_sum;
-      const atomic = BigInt(confirmed + pending);
+      const [height, utxos] = await Promise.all([
+        tipHeight(),
+        getJson<Utxo[]>(`${source}/utxo`),
+      ]);
+      let confirmed = 0n;
+      let pending = 0n;
+      let mempool = 0n;
+      for (const utxo of utxos) {
+        const value = BigInt(utxo.value);
+        const confirmations = bitcoinConfirmations(
+          height,
+          utxo.status?.block_height,
+          utxo.status?.confirmed === true,
+        );
+        if (utxo.status?.confirmed !== true) mempool += value;
+        else if (confirmations >= CFG.minConfirmations) confirmed += value;
+        else pending += value;
+      }
       return {
         available: true,
         chain: "bitcoin",
         network: CFG.network,
         address,
         asset: "BTC",
-        atomic: atomic.toString(),
-        display: formatAtomic(atomic, 8),
-        source,
+        atomic: confirmed.toString(),
+        display: formatAtomic(confirmed, 8),
+        confirmedDisplay: formatAtomic(confirmed, 8),
+        pendingDisplay: formatAtomic(pending, 8),
+        unconfirmedDisplay: formatAtomic(mempool, 8),
+        minConfirmations: CFG.minConfirmations,
+        tipHeight: height,
+        source: `${source}/utxo`,
       };
     } catch (error) {
       return {
@@ -103,10 +140,18 @@ export const bitcoinWalletAdapter: WalletChainAdapter = {
       throw new Error(fee.error || "Unable to estimate Bitcoin fee");
     }
     const feeAtomic = BigInt(fee.feeAtomic);
-    const utxos = await getJson<Utxo[]>(
-      `${CFG.rpcUrl}/address/${input.from}/utxo`,
+    const [height, utxos] = await Promise.all([
+      tipHeight(),
+      getJson<Utxo[]>(`${CFG.rpcUrl}/address/${input.from}/utxo`),
+    ]);
+    const confirmed = utxos.filter(
+      (u) =>
+        bitcoinConfirmations(
+          height,
+          u.status?.block_height,
+          u.status?.confirmed === true,
+        ) >= CFG.minConfirmations,
     );
-    const confirmed = utxos.filter((u) => u.status?.confirmed !== false);
     let gathered = 0n;
     const selected: Utxo[] = [];
     for (const utxo of confirmed) {
@@ -191,7 +236,10 @@ export const bitcoinWalletAdapter: WalletChainAdapter = {
       return {
         found: true,
         confirmations,
-        confirmed: Boolean(status.confirmed),
+        confirmed:
+          Boolean(status.confirmed) &&
+          confirmations != null &&
+          confirmations >= CFG.minConfirmations,
         failed: false,
         source,
       };

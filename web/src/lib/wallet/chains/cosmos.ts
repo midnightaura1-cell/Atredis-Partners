@@ -1,5 +1,10 @@
 import { fetchWithTimeout } from "../../http";
 import { formatAtomic } from "../amounts";
+import {
+  broadcastCosmosTx,
+  buildCosmosUnsigned,
+  signAndBroadcastCosmos,
+} from "../cosmos-tx";
 import { CHAIN_CONFIGS } from "../config";
 import type {
   BalanceResult,
@@ -24,10 +29,8 @@ async function getJson<T>(url: string): Promise<T> {
 
 /**
  * Cosmos Hub mainnet (cosmoshub-4) adapter.
- * Balance/fee/confirmation reads use public REST.
- * Signing/broadcast of bank sends and IBC transfers require Turnkey + full
- * protobuf construction; until that path is end-to-end tested, mutating calls
- * fail closed instead of fabricating transactions.
+ * Balances come from public REST. Bank and IBC sends are built locally and
+ * signed by the Nexus server signer. The path is not marked end-to-end verified.
  */
 export const cosmosWalletAdapter: WalletChainAdapter = {
   chain: "cosmos",
@@ -62,18 +65,19 @@ export const cosmosWalletAdapter: WalletChainAdapter = {
     }
   },
 
-  async estimateFee(): Promise<FeeEstimate> {
-    // Refuse to invent a fee if the public REST endpoint is down.
-    const source = `${CFG.rpcUrl}/cosmos/base/tendermint/v1beta1/node_info`;
+  async estimateFee(input): Promise<FeeEstimate> {
     try {
-      await getJson(source);
-      const feeAtomic = 5000n; // 0.005 ATOM fee budget pending verified signing
+      const built = await buildCosmosUnsigned({
+        from: input.from,
+        to: input.to,
+        amountAtomic: input.amountAtomic,
+      });
       return {
         available: true,
-        feeAtomic: feeAtomic.toString(),
-        feeDisplay: formatAtomic(feeAtomic, 6),
+        feeAtomic: built.feeAtomic,
+        feeDisplay: built.feeDisplay,
         feeAsset: "ATOM",
-        source: `${source} (fee budget; live simulation pending full signing path)`,
+        source: String(built.metadata.source ?? CFG.rpcUrl),
       };
     } catch (error) {
       return {
@@ -81,28 +85,28 @@ export const cosmosWalletAdapter: WalletChainAdapter = {
         feeAtomic: null,
         feeDisplay: null,
         feeAsset: "ATOM",
-        source,
+        source: CFG.rpcUrl,
         error: error instanceof Error ? error.message : "Fee check failed",
       };
     }
   },
 
-  async buildUnsignedTransfer(): Promise<UnsignedTransfer> {
-    throw new Error(
-      "Cosmos bank/IBC unsigned transaction construction is not end-to-end verified yet. Transfers remain disabled.",
-    );
+  async buildUnsignedTransfer(input): Promise<UnsignedTransfer> {
+    return buildCosmosUnsigned({
+      from: input.from,
+      to: input.to,
+      amountAtomic: input.amountAtomic,
+      denom: input.denom,
+      sourceChannel: input.sourceChannel,
+    });
   },
 
-  async signAndBroadcast(): Promise<BroadcastResult> {
-    throw new Error(
-      "Cosmos signing and broadcast are not end-to-end verified yet. Transfers remain disabled.",
-    );
+  async signAndBroadcast(input): Promise<BroadcastResult> {
+    return signAndBroadcastCosmos(input.from, input.unsigned.unsignedPayload);
   },
 
-  async broadcastSigned(): Promise<BroadcastResult> {
-    throw new Error(
-      "Cosmos signing and broadcast are not end-to-end verified yet. Transfers remain disabled.",
-    );
+  async broadcastSigned(signedTransaction: string): Promise<BroadcastResult> {
+    return broadcastCosmosTx(signedTransaction);
   },
 
   async getConfirmation(txHash: string): Promise<ConfirmationStatus> {

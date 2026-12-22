@@ -5,7 +5,6 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "@electric-sql/pglite",
     "pg",
-    "@turnkey/sdk-server",
     "bitcoinjs-lib",
     "@solana/web3.js",
   ],

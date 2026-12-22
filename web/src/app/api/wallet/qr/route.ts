@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     const account = accounts.find((a) => a.chain === chain);
     if (!account || account.network !== CHAIN_CONFIGS[chain]?.network) {
       return jsonError(
-        "No provisioned mainnet deposit address for this chain. Configure Turnkey MPC first.",
+        "No provisioned mainnet deposit address for this chain.",
         404,
       );
     }
