@@ -14,9 +14,9 @@ import {
   meldCheckoutUrl,
   onrampAssetCode,
   onrampProjectId,
+  normalStripeCheckoutUrl,
   stripeCheckoutUrl,
   stripeRoute,
-  stripeSessionMatches,
   widgetPageMatches,
 } from "./onramp";
 
@@ -53,25 +53,20 @@ describe("wallet safety rails", () => {
     expect(stripeRoute("solana")).toEqual({ currency: "sol", network: "solana" });
     expect(stripeRoute("cosmos")).toBeNull();
     expect(
-      stripeCheckoutUrl("https://crypto.link.com?session_hash=abc123"),
-    ).toBe("https://crypto.link.com/?session_hash=abc123");
-    expect(stripeCheckoutUrl("https://meldcrypto.com?wt=abc123")).toBeNull();
-    expect(
-      stripeSessionMatches(
-        {
-          destination_currency: "btc",
-          destination_network: "bitcoin",
-          source_amount: "25.00",
-          wallet_addresses: { bitcoin: "bc1qwly3jv0p0g30z79mslethewd30j5yctk0grrkf" },
-        },
-        {
-          address: "bc1qwly3jv0p0g30z79mslethewd30j5yctk0grrkf",
+      stripeCheckoutUrl(
+        normalStripeCheckoutUrl({
           currency: "btc",
           network: "bitcoin",
           amount: "25.00",
-        },
+        }),
       ),
-    ).toBe(true);
+    ).toBe(
+      "https://crypto.link.com/?destination_currency=btc&destination_network=bitcoin&source_amount=25.00",
+    );
+    expect(
+      stripeCheckoutUrl("https://crypto.link.com?session_hash=abc123"),
+    ).toBeNull();
+    expect(stripeCheckoutUrl("https://meldcrypto.com?wt=abc123")).toBeNull();
     expect(
       meldCheckoutUrl("https://meldcrypto.com?wt=abc123"),
     ).toBe("https://meldcrypto.com/?wt=abc123");

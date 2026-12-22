@@ -1,17 +1,16 @@
 /**
  * Fiat buy checkout.
- * Bitcoin, Ethereum, and Solana open a Stripe Link onramp session for the
- * provisioned wallet address. Cosmos stays on the Meld widget because Stripe
- * does not offer ATOM. A checkout is not a fill.
+ * Bitcoin, Ethereum, and Solana open the normal Stripe Link buy page.
+ * That page does not prefill the wallet address, so the wallet shows the
+ * address to paste when Link asks for it. Cosmos stays on the Meld widget
+ * because Stripe does not offer ATOM. A checkout is not a fill.
  */
 import { fetchWithTimeout } from "../http";
 import type { WalletUser } from "./auth";
 import { CHAIN_CONFIGS, type WalletChain } from "./config";
 
 const WIDGET_URL = "https://rpc.walletconnect.org/v1/onramp/widget-url";
-const STRIPE_CREATE_URL = "https://crypto.link.com/agents/create_session";
-const STRIPE_RESUME_URL = "https://crypto.link.com/resume_session";
-const STRIPE_SESSION_URL = "https://api.stripe.com/v1/crypto/internal/onramp_session";
+const STRIPE_BUY_URL = "https://crypto.link.com/";
 /** Reown's published localhost project ID. Docs say it works only on localhost. */
 const LOCALHOST_PROJECT_ID = "b56e18d47c72ab683b10814fe9495694";
 const MELD_HOST = "meldcrypto.com";
@@ -77,11 +76,27 @@ export function stripeCheckoutUrl(raw: string): string | null {
   try {
     const parsed = new URL(raw);
     if (parsed.protocol !== "https:" || parsed.hostname !== STRIPE_HOST) return null;
-    if (!parsed.searchParams.get("session_hash")) return null;
+    if (parsed.searchParams.get("session_hash")) return null;
+    const currency = parsed.searchParams.get("destination_currency");
+    const network = parsed.searchParams.get("destination_network");
+    const amount = parsed.searchParams.get("source_amount");
+    if (!currency || !network || !amount || !(Number(amount) > 0)) return null;
     return parsed.toString();
   } catch {
     return null;
   }
+}
+
+export function normalStripeCheckoutUrl(input: {
+  currency: string;
+  network: string;
+  amount: string;
+}): string {
+  const url = new URL(STRIPE_BUY_URL);
+  url.searchParams.set("destination_currency", input.currency);
+  url.searchParams.set("destination_network", input.network);
+  url.searchParams.set("source_amount", input.amount);
+  return url.toString();
 }
 
 export function widgetPageMatches(
@@ -94,27 +109,6 @@ export function widgetPageMatches(
   const addressNeedle = `walletAddress\\":\\"${address}\\"`;
   const assetNeedle = `destinationCurrencyCode\\":\\"${asset}\\"`;
   return html.includes(addressNeedle) && html.includes(assetNeedle);
-}
-
-function jsonHasExactString(value: unknown, expected: string): boolean {
-  if (typeof value === "string") return value === expected;
-  if (Array.isArray(value)) return value.some((item) => jsonHasExactString(item, expected));
-  if (value && typeof value === "object") {
-    return Object.values(value).some((item) => jsonHasExactString(item, expected));
-  }
-  return false;
-}
-
-export function stripeSessionMatches(
-  session: unknown,
-  input: { address: string; currency: string; network: string; amount: string },
-): boolean {
-  return (
-    jsonHasExactString(session, input.address) &&
-    jsonHasExactString(session, input.currency) &&
-    jsonHasExactString(session, input.network) &&
-    jsonHasExactString(session, input.amount)
-  );
 }
 
 export type OnrampStatus = {
@@ -171,7 +165,7 @@ export async function fiatCheckoutStatus(input: {
     ready: true,
     chain: input.chain,
     note: stripeRoute(input.chain)
-      ? "Buy with fiat opens Stripe checkout. Sign in to Link there. The balance changes only after the chain shows the deposit."
+      ? "Buy with fiat opens the normal Link buy checkout. Paste this wallet address when Link asks for it. The balance changes only after the chain shows the deposit."
       : "Buy with fiat opens a Meld checkout with this wallet address filled in. Stripe does not offer ATOM. The balance changes only after the chain shows the deposit.",
   };
 }
@@ -182,7 +176,7 @@ async function createStripeCheckout(input: {
   amount: string;
 }): Promise<OnrampCheckout> {
   const route = stripeRoute(input.chain);
-  const source = STRIPE_CREATE_URL;
+  const source = STRIPE_BUY_URL;
   if (!route) {
     return {
       available: false,
@@ -195,46 +189,14 @@ async function createStripeCheckout(input: {
     };
   }
   const amount = Number(input.amount).toFixed(2);
-  const body = new URLSearchParams({
-    destination_currency: route.currency,
-    destination_network: route.network,
-    source_amount: amount,
-    [`wallet_addresses[${route.network}]`]: input.address,
-  });
-  const created = await fetchWithTimeout(STRIPE_CREATE_URL, {
-    method: "POST",
-    timeoutMs: 10000,
-    revalidate: 0,
-    cache: "no-store",
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-      accept: "application/json",
-    },
-    body,
-  });
-  const createdText = await created.text();
-  if (!created.ok) {
-    return {
-      available: false,
-      chain: input.chain,
-      address: input.address,
-      checkoutUrl: null,
-      source,
-      note: "Stripe did not create a checkout.",
-      error: createdText || `Stripe checkout failed HTTP ${created.status}`,
-    };
-  }
-  let redirect = "";
-  try {
-    redirect = (JSON.parse(createdText) as { redirect_url?: string }).redirect_url || "";
-  } catch {
-    redirect = "";
-  }
-  const checkoutUrl = stripeCheckoutUrl(redirect);
-  const sessionHash = checkoutUrl
-    ? new URL(checkoutUrl).searchParams.get("session_hash")
-    : null;
-  if (!checkoutUrl || !sessionHash) {
+  const checkoutUrl = stripeCheckoutUrl(
+    normalStripeCheckoutUrl({
+      currency: route.currency,
+      network: route.network,
+      amount,
+    }),
+  );
+  if (!checkoutUrl) {
     return {
       available: false,
       chain: input.chain,
@@ -245,80 +207,22 @@ async function createStripeCheckout(input: {
       error: "Checkout URL unavailable",
     };
   }
-
-  const resumed = await fetchWithTimeout(STRIPE_RESUME_URL, {
-    method: "POST",
-    timeoutMs: 10000,
-    revalidate: 0,
-    cache: "no-store",
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-      accept: "application/json",
-    },
-    body: new URLSearchParams({ session_hash: sessionHash, referrer: "" }),
-  });
-  const resumedText = await resumed.text();
-  let publishableKey = "";
-  let clientSecret = "";
-  try {
-    const parsed = JSON.parse(resumedText) as {
-      publishable_key?: string;
-      onramp_session_client_secret?: string;
-    };
-    publishableKey = parsed.publishable_key || "";
-    clientSecret = parsed.onramp_session_client_secret || "";
-  } catch {
-    publishableKey = "";
-    clientSecret = "";
-  }
-  const sessionId = clientSecret.split("_secret_")[0] || "";
-  if (!resumed.ok || !publishableKey.startsWith("pk_") || !sessionId.startsWith("cos_")) {
-    return {
-      available: false,
-      chain: input.chain,
-      address: input.address,
-      checkoutUrl: null,
-      source,
-      note: "Stripe checkout could not be verified.",
-      error: "Stripe session verification failed",
-    };
-  }
-
-  const verifyUrl = `${STRIPE_SESSION_URL}?crypto_onramp_session=${encodeURIComponent(sessionId)}&client_secret=${encodeURIComponent(clientSecret)}`;
-  const verified = await fetchWithTimeout(verifyUrl, {
+  const page = await fetchWithTimeout(checkoutUrl, {
     method: "GET",
     timeoutMs: 10000,
     revalidate: 0,
     cache: "no-store",
-    headers: {
-      accept: "application/json",
-      authorization: `Basic ${Buffer.from(`${publishableKey}:`).toString("base64")}`,
-    },
+    headers: { accept: "text/html" },
   });
-  const verifiedText = await verified.text();
-  let sessionJson: unknown = null;
-  try {
-    sessionJson = JSON.parse(verifiedText);
-  } catch {
-    sessionJson = null;
-  }
-  if (
-    !verified.ok ||
-    !stripeSessionMatches(sessionJson, {
-      address: input.address,
-      currency: route.currency,
-      network: route.network,
-      amount,
-    })
-  ) {
+  if (!page.ok) {
     return {
       available: false,
       chain: input.chain,
       address: input.address,
       checkoutUrl: null,
       source,
-      note: "The Stripe checkout did not keep this wallet address.",
-      error: "Checkout session did not include the wallet address",
+      note: "The normal Link buy checkout did not open.",
+      error: `Stripe checkout failed HTTP ${page.status}`,
     };
   }
 
@@ -328,7 +232,7 @@ async function createStripeCheckout(input: {
     address: input.address,
     checkoutUrl,
     source,
-    note: `Checkout opens Stripe for ${CHAIN_CONFIGS[input.chain].nativeAsset}. Sign in to Link to continue. The wallet balance changes only after the chain shows the deposit.`,
+    note: `Checkout opens the normal Link buy page for ${CHAIN_CONFIGS[input.chain].nativeAsset}. Paste ${input.address} when Link asks for the wallet address. The wallet balance changes only after the chain shows the deposit.`,
   };
 }
 
@@ -447,7 +351,7 @@ export async function createFiatCheckout(input: {
       chain: input.chain,
       address: null,
       checkoutUrl: null,
-      source: stripeRoute(input.chain) ? STRIPE_CREATE_URL : WIDGET_URL,
+      source: stripeRoute(input.chain) ? STRIPE_BUY_URL : WIDGET_URL,
       note: "Fiat checkout needs a provisioned wallet address.",
       error: "No provisioned address for this chain",
     };

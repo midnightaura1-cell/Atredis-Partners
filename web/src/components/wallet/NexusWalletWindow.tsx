@@ -583,6 +583,11 @@ export function NexusWalletWindow({
                 <button disabled={busy} onClick={() => loadQuote("fiat", tab)} className="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white">
                   Get live quote
                 </button>
+                {tab === "buy" && selected?.address ? (
+                  <p className="break-all font-mono text-xs text-slate-400">
+                    Wallet address for checkout: {selected.address}
+                  </p>
+                ) : null}
                 {tab === "buy" && checkoutBlock ? (
                   <p className="text-sm text-amber-200">{checkoutBlock}</p>
                 ) : null}

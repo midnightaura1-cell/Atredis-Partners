@@ -126,7 +126,7 @@ export async function quoteFiat(input: {
     executable: false,
     note:
       input.side === "buy"
-        ? "Live market conversion only. Buy with fiat opens Stripe checkout for Bitcoin, Ethereum, and Solana when the session includes this wallet address. Cosmos uses Meld because Stripe does not offer ATOM. The balance changes after the chain shows the deposit."
+        ? "Live market conversion only. Buy with fiat opens the normal Link buy checkout for Bitcoin, Ethereum, and Solana. Paste the wallet address when Link asks for it. Cosmos uses Meld because Stripe does not offer ATOM. The balance changes after the chain shows the deposit."
         : "Live market conversion only. Fiat sell is not connected to an execution venue.",
   };
 }
