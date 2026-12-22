@@ -12,7 +12,8 @@ const MEMPOOL = "https://mempool.space/api";
 async function fetchText(url: string): Promise<string> {
   const res = await fetchWithTimeout(url, {
     timeoutMs: 4000,
-    revalidate: 45,
+    revalidate: 0,
+    cache: "no-store",
     headers: { accept: "text/plain, application/json" },
   });
   if (!res.ok) {
@@ -24,7 +25,8 @@ async function fetchText(url: string): Promise<string> {
 async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetchWithTimeout(url, {
     timeoutMs: 4000,
-    revalidate: 45,
+    revalidate: 0,
+    cache: "no-store",
     headers: { accept: "application/json" },
   });
   if (!res.ok) {

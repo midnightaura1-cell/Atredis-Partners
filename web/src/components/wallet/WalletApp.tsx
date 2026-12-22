@@ -28,6 +28,11 @@ type Portfolio = {
     display: string | null;
     usd: number | null;
     error?: string;
+    confirmedDisplay?: string | null;
+    pendingDisplay?: string | null;
+    unconfirmedDisplay?: string | null;
+    minConfirmations?: number | null;
+    tipHeight?: number | null;
   }>;
 };
 
@@ -328,6 +333,14 @@ export function WalletApp() {
             <div className="mt-2 break-all font-mono text-[11px] text-slate-500">
               {b.address || "No address provisioned"}
             </div>
+            {b.chain === "bitcoin" && b.available ? (
+              <div className="mt-2 space-y-1 text-[11px] text-slate-400">
+                <p>Confirmed ({b.minConfirmations ?? 6}+): {b.confirmedDisplay ?? b.display} BTC</p>
+                <p>Below {b.minConfirmations ?? 6} confirmations: {b.pendingDisplay ?? "0"} BTC</p>
+                <p>Mempool unconfirmed: {b.unconfirmedDisplay ?? "0"} BTC</p>
+                <p>Tip height: {b.tipHeight ?? "Unavailable"}</p>
+              </div>
+            ) : null}
             {b.error ? (
               <p className="mt-2 text-[11px] text-amber-300">{b.error}</p>
             ) : null}

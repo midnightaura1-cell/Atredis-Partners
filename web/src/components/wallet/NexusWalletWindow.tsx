@@ -23,6 +23,11 @@ type Portfolio = {
     display: string | null;
     usd: number | null;
     error?: string;
+    confirmedDisplay?: string | null;
+    pendingDisplay?: string | null;
+    unconfirmedDisplay?: string | null;
+    minConfirmations?: number | null;
+    tipHeight?: number | null;
   }>;
   hubTokens?: {
     available: boolean;
@@ -395,6 +400,15 @@ export function NexusWalletWindow({
                   {selected?.address || "No address provisioned"}
                 </div>
                 {selected?.error ? <p className="text-xs text-amber-300">{selected.error}</p> : null}
+                {chain === "bitcoin" && selected?.available ? (
+                  <div className="space-y-1 text-xs text-slate-400">
+                    <p>Confirmed ({selected.minConfirmations ?? 6}+ confirmations): {selected.confirmedDisplay ?? selected.display} BTC</p>
+                    <p>In chain, below {selected.minConfirmations ?? 6} confirmations: {selected.pendingDisplay ?? "0"} BTC</p>
+                    <p>Mempool, unconfirmed: {selected.unconfirmedDisplay ?? "0"} BTC</p>
+                    <p>Tip height: {selected.tipHeight ?? "Unavailable"}</p>
+                    <p>Proof-of-Work tip inclusion is probabilistic. Mempool outputs are not confirmed.</p>
+                  </div>
+                ) : null}
                 {chain === "cosmos" ? (
                   <div className="space-y-2">
                     <h2 className="text-sm text-white">IBC tokens</h2>

@@ -33,7 +33,7 @@ export const CHAIN_CONFIGS: Record<WalletChain, ChainNetworkConfig> = {
     testnet: false,
     rpcUrl: "https://blockstream.info/api",
     explorerTxUrl: (hash) => `https://blockstream.info/tx/${hash}`,
-    minConfirmations: 1,
+    minConfirmations: 6,
     maxSendAtomic: 100_000_000n, // 1 BTC
     dailySendLimitAtomic: 200_000_000n,
   },

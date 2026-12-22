@@ -9,6 +9,7 @@ import {
 import { hashPassword, verifyPassword } from "./crypto";
 import { denomHash, validateIbcReceiver } from "./ibc";
 import { parseCosmosPayload } from "./cosmos-tx";
+import { bitcoinConfirmations } from "./chains/bitcoin";
 
 describe("wallet safety rails", () => {
   it("allows mainnet wallet networks and rejects testnets", () => {
@@ -75,6 +76,13 @@ describe("wallet safety rails", () => {
         }),
       ),
     ).toThrow();
+  });
+
+  it("treats mempool Bitcoin outputs as unconfirmed and requires confirmation depth", () => {
+    expect(bitcoinConfirmations(100, undefined, false)).toBe(0);
+    expect(bitcoinConfirmations(100, 100, true)).toBe(1);
+    expect(bitcoinConfirmations(105, 100, true)).toBe(6);
+    expect(bitcoinConfirmations(104, 100, true)).toBe(5);
   });
 
   it("parses amounts without floating point drift for display", () => {

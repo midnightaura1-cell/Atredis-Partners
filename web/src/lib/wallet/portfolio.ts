@@ -87,6 +87,11 @@ export async function buildPortfolio(user: {
         usd,
         error: bal.error,
         source: bal.source,
+        confirmedDisplay: bal.confirmedDisplay ?? null,
+        pendingDisplay: bal.pendingDisplay ?? null,
+        unconfirmedDisplay: bal.unconfirmedDisplay ?? null,
+        minConfirmations: bal.minConfirmations ?? null,
+        tipHeight: bal.tipHeight ?? null,
         integration: CHAIN_INTEGRATION_STATUS[chain],
       };
     }),

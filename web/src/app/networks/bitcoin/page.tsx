@@ -45,7 +45,8 @@ export default async function BitcoinPage() {
           body: (
             <ul className="list-disc space-y-1 pl-5">
               <li>Blocks and confirmed transactions via Blockstream API</li>
-              <li>Mempool pressure via mempool.space</li>
+              <li>Mempool outputs are unconfirmed and are not counted as balance</li>
+              <li>Chain-tip inclusion stays probabilistic until 6 confirmations</li>
               <li>Address activity lookups (read-only public explorers)</li>
               <li>UTXO model research notes — no invented balances</li>
             </ul>
