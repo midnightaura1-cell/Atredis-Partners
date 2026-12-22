@@ -10,7 +10,12 @@ import { hashPassword, verifyPassword } from "./crypto";
 import { denomHash, validateIbcReceiver } from "./ibc";
 import { parseCosmosPayload } from "./cosmos-tx";
 import { bitcoinConfirmations } from "./chains/bitcoin";
-import { onrampChainId, onrampProjectId } from "./onramp";
+import {
+  meldCheckoutUrl,
+  onrampAssetCode,
+  onrampProjectId,
+  widgetPageMatches,
+} from "./onramp";
 
 describe("wallet safety rails", () => {
   it("allows mainnet wallet networks and rejects testnets", () => {
@@ -36,14 +41,28 @@ describe("wallet safety rails", () => {
     process.env.REOWN_PROJECT_ID = "configured-project";
     expect(onrampProjectId()).toBe("configured-project");
     delete process.env.REOWN_PROJECT_ID;
-    expect(onrampChainId("bitcoin")).toBe(
-      "bip122:000000000019d6689c085ae165831e93",
-    );
-    expect(onrampChainId("ethereum")).toBe("eip155:1");
-    expect(onrampChainId("solana")).toBe(
-      "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
-    );
-    expect(onrampChainId("cosmos")).toBeNull();
+    expect(onrampAssetCode("bitcoin")).toBe("BTC");
+    expect(onrampAssetCode("ethereum")).toBe("ETH");
+    expect(onrampAssetCode("solana")).toBe("SOL");
+    expect(onrampAssetCode("cosmos")).toBe("ATOM");
+    expect(
+      meldCheckoutUrl("https://meldcrypto.com?wt=abc123"),
+    ).toBe("https://meldcrypto.com/?wt=abc123");
+    expect(meldCheckoutUrl("https://pay.coinbase.com/buy")).toBeNull();
+    expect(
+      widgetPageMatches(
+        'walletAddress\\":\\"bc1qwly3jv0p0g30z79mslethewd30j5yctk0grrkf\\" destinationCurrencyCode\\":\\"BTC\\"',
+        "bc1qwly3jv0p0g30z79mslethewd30j5yctk0grrkf",
+        "BTC",
+      ),
+    ).toBe(true);
+    expect(
+      widgetPageMatches(
+        "link is no longer supported",
+        "bc1qwly3jv0p0g30z79mslethewd30j5yctk0grrkf",
+        "BTC",
+      ),
+    ).toBe(false);
     if (previous) process.env.REOWN_PROJECT_ID = previous;
     if (previousWc) process.env.WALLETCONNECT_PROJECT_ID = previousWc;
   });

@@ -1,20 +1,22 @@
 /**
- * Fiat buy checkout via the WalletConnect onramp URL generator.
- * A checkout URL is returned only when the live API accepts the request.
- * Quotes are never mocked, and a checkout is not treated as a fill.
+ * Fiat buy checkout via the WalletConnect Meld widget URL.
+ * Coinbase Onramp needs a session token this app does not have, so checkout
+ * uses the Meld widget URL instead. A checkout is not a fill.
  */
 import { fetchWithTimeout } from "../http";
 import type { WalletUser } from "./auth";
 import { CHAIN_CONFIGS, type WalletChain } from "./config";
 
-const ONRAMP_URL = "https://rpc.walletconnect.org/v1/generators/onrampurl";
+const WIDGET_URL = "https://rpc.walletconnect.org/v1/onramp/widget-url";
 /** Reown's published localhost project ID. Docs say it works only on localhost. */
 const LOCALHOST_PROJECT_ID = "b56e18d47c72ab683b10814fe9495694";
+const MELD_HOST = "meldcrypto.com";
 
-const CHAIN_CAIP: Partial<Record<WalletChain, string>> = {
-  bitcoin: "bip122:000000000019d6689c085ae165831e93",
-  ethereum: "eip155:1",
-  solana: "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+const ONRAMP_ASSET: Record<WalletChain, string> = {
+  bitcoin: "BTC",
+  ethereum: "ETH",
+  solana: "SOL",
+  cosmos: "ATOM",
 };
 
 export type OnrampCheckout = {
@@ -27,8 +29,8 @@ export type OnrampCheckout = {
   error?: string;
 };
 
-export function onrampChainId(chain: WalletChain): string | null {
-  return CHAIN_CAIP[chain] ?? null;
+export function onrampAssetCode(chain: WalletChain): string {
+  return ONRAMP_ASSET[chain];
 }
 
 export function onrampProjectId(): string {
@@ -39,6 +41,29 @@ export function onrampProjectId(): string {
   if (configured) return configured;
   if (process.env.NODE_ENV !== "production") return LOCALHOST_PROJECT_ID;
   return "";
+}
+
+export function meldCheckoutUrl(raw: string): string | null {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:" || parsed.hostname !== MELD_HOST) return null;
+    if (!parsed.searchParams.get("wt")) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function widgetPageMatches(
+  html: string,
+  address: string,
+  asset: string,
+): boolean {
+  if (!html || !address || !asset) return false;
+  if (/link is no longer supported/i.test(html)) return false;
+  const addressNeedle = `walletAddress\\":\\"${address}\\"`;
+  const assetNeedle = `destinationCurrencyCode\\":\\"${asset}\\"`;
+  return html.includes(addressNeedle) && html.includes(assetNeedle);
 }
 
 export type OnrampStatus = {
@@ -52,15 +77,6 @@ export async function fiatCheckoutStatus(input: {
   user: WalletUser;
   chain: WalletChain;
 }): Promise<OnrampStatus> {
-  const caip = onrampChainId(input.chain);
-  if (!caip) {
-    return {
-      ready: false,
-      chain: input.chain,
-      note: "Fiat checkout is unavailable for this network.",
-      error: `${CHAIN_CONFIGS[input.chain].displayName} is not on the WalletConnect onramp chain list`,
-    };
-  }
   if (!onrampProjectId()) {
     return {
       ready: false,
@@ -83,7 +99,7 @@ export async function fiatCheckoutStatus(input: {
   const checkout = await createFiatCheckout({
     user: input.user,
     chain: input.chain,
-    fiatAmount: "1",
+    fiatAmount: "25",
   });
   if (!checkout.available) {
     return {
@@ -96,7 +112,7 @@ export async function fiatCheckoutStatus(input: {
   return {
     ready: true,
     chain: input.chain,
-    note: "Buy with fiat asks the WalletConnect onramp for a checkout URL. The balance changes only after the chain shows the deposit.",
+    note: "Buy with fiat opens a Meld checkout with this wallet address filled in. The balance changes only after the chain shows the deposit.",
   };
 }
 
@@ -109,19 +125,8 @@ export async function createFiatCheckout(input: {
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error("Amount must be a positive number");
   }
-  const caip = onrampChainId(input.chain);
-  const source = ONRAMP_URL;
-  if (!caip) {
-    return {
-      available: false,
-      chain: input.chain,
-      address: null,
-      checkoutUrl: null,
-      source,
-      note: "Fiat checkout is unavailable for this network.",
-      error: `${CHAIN_CONFIGS[input.chain].displayName} is not on the WalletConnect onramp chain list`,
-    };
-  }
+  const asset = onrampAssetCode(input.chain);
+  const source = WIDGET_URL;
   const { listUserAccounts } = await import("./portfolio");
   const accounts = await listUserAccounts(input.user.id);
   const account = accounts.find((row) => row.chain === input.chain);
@@ -149,8 +154,7 @@ export async function createFiatCheckout(input: {
     };
   }
 
-  const partnerUserId = input.user.id.slice(0, 49);
-  const url = `${ONRAMP_URL}?projectId=${encodeURIComponent(id)}`;
+  const url = `${WIDGET_URL}?projectId=${encodeURIComponent(id)}&new_meld_api=true`;
   const res = await fetchWithTimeout(url, {
     method: "POST",
     timeoutMs: 8000,
@@ -158,16 +162,13 @@ export async function createFiatCheckout(input: {
     cache: "no-store",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({
-      destinationWallets: [
-        {
-          address: account.address,
-          blockchains: [caip],
-        },
-      ],
-      partnerUserId,
-      defaultNetwork: caip,
-      defaultExperience: "buy",
-      presetFiatAmount: amount,
+      projectId: id,
+      destinationCurrencyCode: asset,
+      walletAddress: account.address,
+      externalCustomerId: input.user.id.slice(0, 49),
+      sourceAmount: amount,
+      sourceCurrencyCode: "USD",
+      countryCode: "US",
     }),
   });
   const text = await res.text();
@@ -188,7 +189,8 @@ export async function createFiatCheckout(input: {
   } catch {
     parsed = {};
   }
-  if (!parsed.url || !/^https:\/\//.test(parsed.url)) {
+  const checkoutUrl = parsed.url ? meldCheckoutUrl(parsed.url) : null;
+  if (!checkoutUrl) {
     return {
       available: false,
       chain: input.chain,
@@ -199,41 +201,33 @@ export async function createFiatCheckout(input: {
       error: "Checkout URL unavailable",
     };
   }
-  let checkout: URL;
-  try {
-    checkout = new URL(parsed.url);
-  } catch {
+
+  const page = await fetchWithTimeout(checkoutUrl, {
+    method: "GET",
+    timeoutMs: 15000,
+    revalidate: 0,
+    cache: "no-store",
+    headers: { accept: "text/html" },
+  });
+  const html = await page.text();
+  if (!page.ok || !widgetPageMatches(html, account.address, asset)) {
     return {
       available: false,
       chain: input.chain,
       address: account.address,
       checkoutUrl: null,
       source: url,
-      note: "The fiat provider returned no checkout URL.",
-      error: "Checkout URL unavailable",
+      note: "The fiat checkout did not open with this wallet address.",
+      error: "Checkout page did not include the wallet address",
     };
   }
-  if (
-    checkout.hostname === "pay.coinbase.com" &&
-    !checkout.searchParams.get("sessionToken")
-  ) {
-    return {
-      available: false,
-      chain: input.chain,
-      address: account.address,
-      checkoutUrl: null,
-      source: url,
-      note: "The fiat provider rejected this checkout URL.",
-      error:
-        "Coinbase Onramp requires a sessionToken. The WalletConnect checkout URL did not include one.",
-    };
-  }
+
   return {
     available: true,
     chain: input.chain,
     address: account.address,
-    checkoutUrl: parsed.url,
+    checkoutUrl,
     source: url,
-    note: "Checkout opens the fiat provider. The wallet balance changes only after the chain shows the deposit.",
+    note: `Checkout opens Meld for ${CHAIN_CONFIGS[input.chain].nativeAsset} with this wallet address filled in. The wallet balance changes only after the chain shows the deposit.`,
   };
 }

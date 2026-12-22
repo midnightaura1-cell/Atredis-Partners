@@ -126,7 +126,7 @@ export async function quoteFiat(input: {
     executable: false,
     note:
       input.side === "buy"
-        ? "Live market conversion only. Buy with fiat opens a checkout only when the provider returns a usable URL. The balance changes after the chain shows the deposit."
+        ? "Live market conversion only. Buy with fiat opens a Meld checkout only when that page includes this wallet address. The balance changes after the chain shows the deposit."
         : "Live market conversion only. Fiat sell is not connected to an execution venue.",
   };
 }
