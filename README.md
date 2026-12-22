@@ -49,6 +49,16 @@ go run ./cmd/server
 docker compose up --build
 ```
 
+## Embedded wallet (testnet)
+
+Nexus includes a Phantom-style embedded wallet backed by **Turnkey MPC**. Users register/login; wallets are provisioned server-side. Private keys and signing shares never reach the frontend and are never stored in ordinary database fields.
+
+- Testnets only: Bitcoin testnet, Ethereum Sepolia, Solana devnet, Cosmos Hub theta
+- **Mainnet transfers disabled**
+- Without Turnkey credentials, provisioning fails closed — addresses/balances are never fabricated
+- Cosmos transfers remain disabled until bank/IBC signing is end-to-end verified
+
 ## Disclaimer
+
 
 Nexus Security Lab is an independent engineering project. References to Atredis Partners materials are archival citations of publicly shared assessment content only.

@@ -22,6 +22,10 @@ export default function HelpPage() {
             inside <code className="text-cyan-300">web/</code>. Optional Go
             adapters live under <code className="text-cyan-300">services/adapters</code>.
           </p>
+          <p>
+            The embedded wallet uses Turnkey MPC and testnet networks only.
+            Mainnet transfers stay disabled. Seed phrases are never shown.
+          </p>
         </section>
       </div>
     </AppShell>

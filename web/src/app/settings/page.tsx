@@ -13,7 +13,9 @@ export default function SettingsPage() {
             <li>Public RPC/REST endpoints only for chain state.</li>
             <li>Unavailable feeds show as unavailable — never fabricated.</li>
             <li>Optional overrides via ETH_RPC_URL, SOLANA_RPC_URL, COSMOS_HUB_REST, OSMOSIS_REST, CELESTIA_REST, INJECTIVE_REST.</li>
-            <li>PostgreSQL persists snapshots and the audit archive.</li>
+            <li>PostgreSQL persists snapshots, the audit archive, and wallet metadata (public addresses only).</li>
+            <li>Turnkey MPC credentials: TURNKEY_ORGANIZATION_ID, TURNKEY_API_PUBLIC_KEY, TURNKEY_API_PRIVATE_KEY.</li>
+            <li>Mainnet wallet transfers remain disabled; wallet flows use testnets.</li>
           </ul>
         </section>
         <section className="panel space-y-3 p-5 text-sm text-slate-300">
