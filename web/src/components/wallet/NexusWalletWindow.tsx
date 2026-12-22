@@ -135,6 +135,10 @@ export function NexusWalletWindow({
 
   useEffect(() => {
     refresh().catch(() => undefined);
+    const id = window.setInterval(() => {
+      refresh().catch(() => undefined);
+    }, 20000);
+    return () => window.clearInterval(id);
   }, [refresh]);
 
   useEffect(() => {
@@ -414,6 +418,15 @@ export function NexusWalletWindow({
                     <p>Mempool, unconfirmed: {selected.unconfirmedDisplay ?? "0"} BTC</p>
                     <p>Tip height: {selected.tipHeight ?? "Unavailable"}</p>
                     <p>Proof-of-Work tip inclusion is probabilistic. Mempool outputs are not confirmed.</p>
+                    <button
+                      type="button"
+                      className="rounded-lg border border-nexus-border px-3 py-1.5 text-xs text-cyan-300"
+                      onClick={() => {
+                        refresh().catch(() => undefined);
+                      }}
+                    >
+                      Update balance
+                    </button>
                   </div>
                 ) : null}
                 {chain === "cosmos" ? (
