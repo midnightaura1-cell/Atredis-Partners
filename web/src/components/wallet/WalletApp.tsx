@@ -56,6 +56,7 @@ type Intent = {
 
 export function WalletApp() {
   const [user, setUser] = useState<User | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"login" | "register">("register");
@@ -79,26 +80,30 @@ export function WalletApp() {
     portfolio?.walletStatus === "provisioned";
 
   const refresh = useCallback(async () => {
-    const me = await fetch("/api/wallet/me", { cache: "no-store" });
-    if (!me.ok) {
-      setUser(null);
-      setPortfolio(null);
-      setIntents([]);
-      return;
-    }
-    const meJson = await me.json();
-    setUser(meJson.user);
-    const [p, h] = await Promise.all([
-      fetch("/api/wallet/portfolio", { cache: "no-store" }),
-      fetch("/api/wallet/intents", { cache: "no-store" }),
-    ]);
-    if (p.ok) {
-      const pj = await p.json();
-      setPortfolio(pj.portfolio);
-    }
-    if (h.ok) {
-      const hj = await h.json();
-      setIntents(hj.intents ?? []);
+    try {
+      const me = await fetch("/api/wallet/me", { cache: "no-store" });
+      if (!me.ok) {
+        setUser(null);
+        setPortfolio(null);
+        setIntents([]);
+        return;
+      }
+      const meJson = await me.json();
+      setUser(meJson.user);
+      const [p, h] = await Promise.all([
+        fetch("/api/wallet/portfolio", { cache: "no-store" }),
+        fetch("/api/wallet/intents", { cache: "no-store" }),
+      ]);
+      if (p.ok) {
+        const pj = await p.json();
+        setPortfolio(pj.portfolio);
+      }
+      if (h.ok) {
+        const hj = await h.json();
+        setIntents(hj.intents ?? []);
+      }
+    } finally {
+      setSessionReady(true);
     }
   }, []);
 
@@ -209,6 +214,10 @@ export function WalletApp() {
       network: json.network,
       qrDataUrl: json.qrDataUrl,
     });
+  }
+
+  if (!sessionReady) {
+    return <p className="text-sm text-slate-400">Checking wallet session…</p>;
   }
 
   if (!user) {

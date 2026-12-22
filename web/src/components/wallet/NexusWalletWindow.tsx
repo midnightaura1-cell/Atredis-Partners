@@ -79,6 +79,7 @@ export function NexusWalletWindow({
   appName: string;
 }) {
   const [user, setUser] = useState<User | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"login" | "register">("register");
@@ -106,25 +107,29 @@ export function NexusWalletWindow({
   const [installEvent, setInstallEvent] = useState<Event | null>(null);
 
   const refresh = useCallback(async () => {
-    const me = await fetch("/api/wallet/me", { cache: "no-store" });
-    if (!me.ok) {
-      setUser(null);
-      setPortfolio(null);
-      return;
-    }
-    const meJson = await me.json();
-    setUser(meJson.user);
-    const portfolioRes = await fetch("/api/wallet/portfolio", { cache: "no-store" });
-    if (portfolioRes.ok) {
-      const json = await portfolioRes.json();
-      setPortfolio(json.portfolio);
-    }
-    if (chain === "cosmos") {
-      const channelRes = await fetch("/api/wallet/ibc/channels", { cache: "no-store" });
-      if (channelRes.ok) {
-        const json = await channelRes.json();
-        setChannels(json.channels ?? []);
+    try {
+      const me = await fetch("/api/wallet/me", { cache: "no-store" });
+      if (!me.ok) {
+        setUser(null);
+        setPortfolio(null);
+        return;
       }
+      const meJson = await me.json();
+      setUser(meJson.user);
+      const portfolioRes = await fetch("/api/wallet/portfolio", { cache: "no-store" });
+      if (portfolioRes.ok) {
+        const json = await portfolioRes.json();
+        setPortfolio(json.portfolio);
+      }
+      if (chain === "cosmos") {
+        const channelRes = await fetch("/api/wallet/ibc/channels", { cache: "no-store" });
+        if (channelRes.ok) {
+          const json = await channelRes.json();
+          setChannels(json.channels ?? []);
+        }
+      }
+    } finally {
+      setSessionReady(true);
     }
   }, [chain]);
 
@@ -328,7 +333,9 @@ export function NexusWalletWindow({
       </header>
 
       <main className="mx-auto max-w-md space-y-4 p-4">
-        {!user ? (
+        {!sessionReady ? (
+          <p className="text-sm text-slate-400">Checking wallet session…</p>
+        ) : !user ? (
           <form onSubmit={submitAuth} className="panel space-y-3 p-4">
             <h1 className="font-display text-2xl text-white">Open wallet</h1>
             <p className="text-sm text-slate-400">
