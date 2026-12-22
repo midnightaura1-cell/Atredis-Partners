@@ -3,7 +3,7 @@ import { getSessionUser, SESSION_COOKIE } from "@/lib/wallet/auth";
 import { CHAIN_INTEGRATION_STATUS } from "@/lib/wallet/chains";
 import {
   MAINNET_TRANSFERS_ENABLED,
-  turnkeyConfigured,
+  walletSignerReady,
   WALLET_NETWORK_MODE,
 } from "@/lib/wallet/config";
 import { listUserAccounts } from "@/lib/wallet/portfolio";
@@ -21,7 +21,7 @@ export async function GET() {
     ok: true,
     user,
     accounts,
-    providerConfigured: turnkeyConfigured(),
+    providerConfigured: walletSignerReady(),
     networkMode: WALLET_NETWORK_MODE,
     mainnetTransfersEnabled: MAINNET_TRANSFERS_ENABLED,
     integration: CHAIN_INTEGRATION_STATUS,

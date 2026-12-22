@@ -12,6 +12,7 @@ import {
 import { assertRateLimit } from "./rate-limit";
 import { hasCurrentNetworkAccounts } from "./portfolio";
 import { provisionWalletForUser } from "./provision";
+import { mpcProvider } from "./signer";
 
 export const SESSION_COOKIE = "nexus_wallet_session";
 
@@ -98,7 +99,8 @@ export async function loginUser(input: {
 
   if (
     row.wallet_status !== "provisioned" ||
-    !(await hasCurrentNetworkAccounts(row.id))
+    !(await hasCurrentNetworkAccounts(row.id)) ||
+    !(await mpcProvider.hasKeys(row.id))
   ) {
     await provisionWalletForUser(row.id);
   }

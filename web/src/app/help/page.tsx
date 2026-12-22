@@ -23,10 +23,9 @@ export default function HelpPage() {
             adapters live under <code className="text-cyan-300">services/adapters</code>.
           </p>
           <p>
-            The embedded wallet uses Turnkey MPC on Bitcoin, Ethereum, Solana,
-            and Cosmos Hub mainnet. Transfers require explicit approval. Cosmos
-            sends stay disabled until signing is verified. Seed phrases are never
-            shown.
+            The embedded wallet signs on the Nexus server for Bitcoin, Ethereum,
+            Solana, and Cosmos Hub mainnet. Transfers require explicit approval.
+            Private keys and seed phrases are never shown.
           </p>
         </section>
       </div>

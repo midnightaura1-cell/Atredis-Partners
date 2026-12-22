@@ -8,7 +8,7 @@ import {
 import { mainnet } from "viem/chains";
 import { formatAtomic } from "../amounts";
 import { CHAIN_CONFIGS } from "../config";
-import { mpcProvider } from "../turnkey";
+import { mpcProvider } from "../signer";
 import type {
   BalanceResult,
   BroadcastResult,

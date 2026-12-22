@@ -214,8 +214,8 @@ export function WalletApp() {
             Embedded Wallet
           </h2>
           <p className="mt-2 text-sm text-slate-400">
-            Register or sign in. Wallets are provisioned by Turnkey MPC after
-            account creation — no seed phrase is shown or stored in Nexus.
+            Register or sign in. Nexus creates the wallet on the server after
+            account creation. No seed phrase is shown.
           </p>
         </div>
         <form onSubmit={submitAuth} className="panel space-y-4 p-5">
@@ -295,9 +295,7 @@ export function WalletApp() {
           <p>{portfolio.disclaimer}</p>
           <p>
             Provider:{" "}
-            {portfolio.providerConfigured
-              ? "Turnkey configured"
-              : "Turnkey not configured — addresses will not be invented"}
+            Nexus server signer
           </p>
           <p>Wallet status: {portfolio.walletStatus}</p>
           {portfolio.walletError ? (
@@ -342,8 +340,7 @@ export function WalletApp() {
           <h3 className="font-display text-lg text-white">Send</h3>
           {!walletReady ? (
             <p className="text-sm text-amber-300">
-              Transfers stay disabled until Turnkey provisions real mainnet
-              addresses.
+              Transfers stay disabled until the wallet is provisioned.
             </p>
           ) : null}
           <form onSubmit={prepareSend} className="space-y-3">
@@ -355,7 +352,7 @@ export function WalletApp() {
               <option value="bitcoin">Bitcoin</option>
               <option value="ethereum">Ethereum</option>
               <option value="solana">Solana</option>
-              <option value="cosmos">Cosmos Hub (sends disabled)</option>
+              <option value="cosmos">Cosmos Hub / IBC</option>
             </select>
             <input
               className="w-full rounded-lg border border-nexus-border bg-black/40 px-3 py-2 text-sm"
@@ -372,7 +369,7 @@ export function WalletApp() {
               required
             />
             <button
-              disabled={busy || !walletReady || sendChain === "cosmos"}
+              disabled={busy || !walletReady}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white disabled:opacity-50"
             >
               Review transfer
@@ -443,7 +440,7 @@ export function WalletApp() {
             </div>
           ) : (
             <p className="text-sm text-slate-500">
-              Deposit addresses appear only after Turnkey provisioning.
+              Deposit addresses appear only after wallet provisioning.
             </p>
           )}
         </section>

@@ -1,12 +1,10 @@
 import { AppShell } from "@/components/layout/AppShell";
-import { WalletKitGate } from "@/components/wallet/WalletKitGate";
+import { WalletApp } from "@/components/wallet/WalletApp";
 
 export default function WalletPage() {
   return (
-    <AppShell
-      alertNote="Wallet operations use mainnet. Transfers still require explicit approval. Cosmos sends stay disabled until signing is verified."
-    >
-      <WalletKitGate />
+    <AppShell alertNote="Wallet operations use mainnet. Transfers still require explicit approval. Private keys stay on the Nexus server and are never shown.">
+      <WalletApp />
     </AppShell>
   );
 }

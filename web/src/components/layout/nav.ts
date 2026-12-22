@@ -7,6 +7,7 @@ export type NavItem = {
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", group: "Overview" },
   { href: "/wallet", label: "Embedded Wallet", group: "Overview" },
+  { href: "/nexus-wallet", label: "Nexus Wallet", group: "Overview" },
   { href: "/networks/bitcoin", label: "Bitcoin (BTC)", group: "Blockchain Networks" },
   { href: "/networks/ethereum", label: "Ethereum (ETH)", group: "Blockchain Networks" },
   { href: "/networks/solana", label: "Solana (SOL)", group: "Blockchain Networks" },

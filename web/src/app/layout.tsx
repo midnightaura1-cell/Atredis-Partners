@@ -52,11 +52,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <head>
-        {/* Tailwind v3 cannot process Turnkey's Tailwind v4 stylesheet. */}
-        {/* eslint-disable-next-line @next/next/no-css-tags */}
-        <link rel="stylesheet" href="/turnkey-wallet-kit.css" />
-      </head>
       <body
         className={`${display.variable} ${body.variable} ${mono.variable} antialiased`}
       >

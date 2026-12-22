@@ -7,7 +7,7 @@ import {
 } from "@solana/web3.js";
 import { formatAtomic } from "../amounts";
 import { CHAIN_CONFIGS } from "../config";
-import { mpcProvider } from "../turnkey";
+import { mpcProvider } from "../signer";
 import type {
   BalanceResult,
   BroadcastResult,

@@ -49,17 +49,19 @@ go run ./cmd/server
 docker compose up --build
 ```
 
+## Nexus Wallet window
+
+Open `/nexus-wallet` for a separate installable wallet connected to the same Nexus account. It shows live balances, send, receive, buy quotes, sell quotes, and swaps for IBC/Cosmos, Bitcoin, Ethereum, and Solana. Fiat buy and sell show live market conversions only. Swap execution is limited to live Jupiter and ParaSwap quotes after explicit approval. Cosmos swaps show a live Osmosis quote and do not bridge funds.
+
 ## Embedded wallet (mainnet)
 
-Nexus includes a Phantom-style embedded wallet backed by **Turnkey MPC** and `@turnkey/react-wallet-kit`. When Auth Proxy is configured, users log in with Turnkey, create embedded wallets, connect native MetaMask/Phantom wallets, and sign with the kit. Private keys and signing shares never reach the frontend and are never stored in ordinary database fields. Seed-phrase import/export is not offered.
+Nexus includes a Phantom-style embedded wallet. The server creates accounts and signs transactions. Private keys are encrypted at rest, never returned by APIs, and never reach the frontend. Seed-phrase import/export is not offered.
 
 - Mainnets: Bitcoin mainnet, Ethereum mainnet, Solana mainnet, Cosmos Hub `cosmoshub-4`
-- BTC/ETH/SOL transfers require explicit approval and stay rate-limited
-- React kit needs public `TURNKEY_ORGANIZATION_ID` and `TURNKEY_AUTH_PROXY_CONFIG_ID` (Turnkey Dashboard → Embedded Wallets → Configuration)
-- Server-side provisioning still uses `TURNKEY_API_PUBLIC_KEY` and `TURNKEY_API_PRIVATE_KEY` when Auth Proxy is unset
-- Without Turnkey credentials, provisioning fails closed — addresses/balances are never fabricated
-- Cosmos transfers remain disabled until bank/IBC signing is end-to-end verified
-- Mainnet wallet flows are not claimed verified until deposits, balances, signing, broadcast, and tracking are tested with real Turnkey accounts
+- Transfers require explicit approval and stay rate-limited
+- Addresses and balances come from provisioned accounts and live mainnet RPCs — nothing is fabricated
+- Cosmos bank and IBC sends are implemented and are not marked end-to-end verified
+- Mainnet wallet flows are not claimed verified until deposits, balances, signing, broadcast, and tracking are tested
 
 ## Disclaimer
 

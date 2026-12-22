@@ -2,33 +2,15 @@ import { sql } from "../db";
 import { writeAudit } from "./audit";
 import { CHAIN_CONFIGS } from "./config";
 import { newId } from "./crypto";
-import { mpcProvider } from "./turnkey";
+import { mpcProvider } from "./signer";
 
 export async function provisionWalletForUser(userId: string): Promise<void> {
-  if (!mpcProvider.isConfigured()) {
-    await sql(
-      `update wallet_users
-       set wallet_status = 'unprovisioned',
-           wallet_error = $2
-       where id = $1`,
-      [
-        userId,
-        "Turnkey MPC credentials are not configured. Wallet addresses are not created until the provider is connected.",
-      ],
-    );
-    await writeAudit({
-      userId,
-      action: "wallet_provision_skipped",
-      detail: { reason: "turnkey_unconfigured" },
-    });
-    return;
-  }
-
   try {
-    const created = await mpcProvider.createUserWallet(`nexus-${userId}`);
+    const created = await mpcProvider.createUserWallet(userId);
     await sql(
       `update wallet_users
-       set provider_wallet_id = $2,
+       set provider = 'nexus',
+           provider_wallet_id = $2,
            wallet_status = 'provisioned',
            wallet_error = null
        where id = $1`,
