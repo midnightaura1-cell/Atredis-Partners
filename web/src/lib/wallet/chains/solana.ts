@@ -139,8 +139,14 @@ export const solanaWalletAdapter: WalletChainAdapter = {
       unsignedTransaction: input.unsigned.unsignedPayload,
       type: "TRANSACTION_TYPE_SOLANA",
     });
+    return this.broadcastSigned(signed);
+  },
+
+  async broadcastSigned(signedTransaction: string): Promise<BroadcastResult> {
     const raw = Buffer.from(
-      signed.startsWith("0x") ? signed.slice(2) : signed,
+      signedTransaction.startsWith("0x")
+        ? signedTransaction.slice(2)
+        : signedTransaction,
       "hex",
     );
     const sig = await connection().sendRawTransaction(raw, {

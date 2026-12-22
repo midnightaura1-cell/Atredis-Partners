@@ -133,10 +133,14 @@ export const ethereumWalletAdapter: WalletChainAdapter = {
       unsignedTransaction: input.unsigned.unsignedPayload,
       type: "TRANSACTION_TYPE_ETHEREUM",
     });
+    return this.broadcastSigned(signed);
+  },
+
+  async broadcastSigned(signedTransaction: string): Promise<BroadcastResult> {
     const hash = await client().sendRawTransaction({
-      serializedTransaction: (signed.startsWith("0x")
-        ? signed
-        : `0x${signed}`) as Hex,
+      serializedTransaction: (signedTransaction.startsWith("0x")
+        ? signedTransaction
+        : `0x${signedTransaction}`) as Hex,
     });
     return { txHash: hash, source: CFG.rpcUrl };
   },

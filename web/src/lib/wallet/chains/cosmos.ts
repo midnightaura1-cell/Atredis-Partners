@@ -99,6 +99,12 @@ export const cosmosWalletAdapter: WalletChainAdapter = {
     );
   },
 
+  async broadcastSigned(): Promise<BroadcastResult> {
+    throw new Error(
+      "Cosmos signing and broadcast are not end-to-end verified yet. Transfers remain disabled.",
+    );
+  },
+
   async getConfirmation(txHash: string): Promise<ConfirmationStatus> {
     const source = `${CFG.rpcUrl}/cosmos/tx/v1beta1/txs/${txHash}`;
     try {

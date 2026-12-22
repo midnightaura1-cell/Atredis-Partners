@@ -60,5 +60,6 @@ export interface WalletChainAdapter {
     from: string;
     unsigned: UnsignedTransfer;
   }): Promise<BroadcastResult>;
+  broadcastSigned(signedTransaction: string): Promise<BroadcastResult>;
   getConfirmation(txHash: string): Promise<ConfirmationStatus>;
 }

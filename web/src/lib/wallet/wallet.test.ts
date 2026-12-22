@@ -5,8 +5,15 @@ import {
   assertTestnetOnly,
   MAINNET_TRANSFERS_ENABLED,
   turnkeyConfigured,
+  turnkeyKitPublicConfig,
 } from "./config";
 import { hashPassword, verifyPassword } from "./crypto";
+import {
+  chainFromAddressFormat,
+  isMainnetBitcoinFormat,
+  missingKitAccounts,
+  transactionTypeForChain,
+} from "./kit-accounts";
 
 describe("wallet safety rails", () => {
   it("keeps mainnet transfers disabled", () => {
@@ -24,6 +31,36 @@ describe("wallet safety rails", () => {
     ) {
       expect(turnkeyConfigured()).toBe(false);
     }
+  });
+
+  it("keeps the React wallet kit closed without Auth Proxy IDs", () => {
+    if (
+      !process.env.TURNKEY_ORGANIZATION_ID &&
+      !process.env.TURNKEY_AUTH_PROXY_CONFIG_ID
+    ) {
+      expect(turnkeyKitPublicConfig().kitReady).toBe(false);
+    }
+  });
+
+  it("maps only supported testnet address formats", () => {
+    expect(chainFromAddressFormat("ADDRESS_FORMAT_ETHEREUM")).toBe("ethereum");
+    expect(chainFromAddressFormat("ADDRESS_FORMAT_SOLANA")).toBe("solana");
+    expect(chainFromAddressFormat("ADDRESS_FORMAT_COSMOS")).toBe("cosmos");
+    expect(chainFromAddressFormat("ADDRESS_FORMAT_BITCOIN_TESTNET_P2WPKH")).toBe(
+      "bitcoin",
+    );
+    expect(chainFromAddressFormat("ADDRESS_FORMAT_BITCOIN_MAINNET_P2WPKH")).toBe(
+      null,
+    );
+    expect(isMainnetBitcoinFormat("ADDRESS_FORMAT_BITCOIN_MAINNET_P2WPKH")).toBe(
+      true,
+    );
+  });
+
+  it("asks for missing kit accounts without inventing addresses", () => {
+    const missing = missingKitAccounts(["ADDRESS_FORMAT_ETHEREUM"]);
+    expect(missing.length).toBe(3);
+    expect(() => transactionTypeForChain("cosmos")).toThrow();
   });
 
   it("validates chain-specific addresses", () => {

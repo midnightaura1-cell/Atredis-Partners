@@ -14,7 +14,7 @@ export default function SettingsPage() {
             <li>Unavailable feeds show as unavailable — never fabricated.</li>
             <li>Optional overrides via ETH_RPC_URL, SOLANA_RPC_URL, COSMOS_HUB_REST, OSMOSIS_REST, CELESTIA_REST, INJECTIVE_REST.</li>
             <li>PostgreSQL persists snapshots, the audit archive, and wallet metadata (public addresses only).</li>
-            <li>Turnkey MPC credentials: TURNKEY_ORGANIZATION_ID, TURNKEY_API_PUBLIC_KEY, TURNKEY_API_PRIVATE_KEY.</li>
+            <li>Turnkey MPC credentials: TURNKEY_ORGANIZATION_ID, TURNKEY_API_PUBLIC_KEY, TURNKEY_API_PRIVATE_KEY, and TURNKEY_AUTH_PROXY_CONFIG_ID for the React Embedded Wallet Kit.</li>
             <li>Mainnet wallet transfers remain disabled; wallet flows use testnets.</li>
           </ul>
         </section>

@@ -51,10 +51,12 @@ docker compose up --build
 
 ## Embedded wallet (testnet)
 
-Nexus includes a Phantom-style embedded wallet backed by **Turnkey MPC**. Users register/login; wallets are provisioned server-side. Private keys and signing shares never reach the frontend and are never stored in ordinary database fields.
+Nexus includes a Phantom-style embedded wallet backed by **Turnkey MPC** and `@turnkey/react-wallet-kit`. When Auth Proxy is configured, users log in with Turnkey, create embedded wallets, connect native MetaMask/Phantom wallets, and sign with the kit. Private keys and signing shares never reach the frontend and are never stored in ordinary database fields. Seed-phrase import/export is not offered.
 
 - Testnets only: Bitcoin testnet, Ethereum Sepolia, Solana devnet, Cosmos Hub theta
 - **Mainnet transfers disabled**
+- React kit needs public `TURNKEY_ORGANIZATION_ID` and `TURNKEY_AUTH_PROXY_CONFIG_ID` (Turnkey Dashboard → Embedded Wallets → Configuration)
+- Server-side provisioning still uses `TURNKEY_API_PUBLIC_KEY` and `TURNKEY_API_PRIVATE_KEY` when Auth Proxy is unset
 - Without Turnkey credentials, provisioning fails closed — addresses/balances are never fabricated
 - Cosmos transfers remain disabled until bank/IBC signing is end-to-end verified
 

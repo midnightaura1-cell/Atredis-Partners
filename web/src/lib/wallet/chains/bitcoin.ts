@@ -153,11 +153,15 @@ export const bitcoinWalletAdapter: WalletChainAdapter = {
       unsignedTransaction: input.unsigned.unsignedPayload,
       type: "TRANSACTION_TYPE_BITCOIN",
     });
+    return this.broadcastSigned(signed);
+  },
+
+  async broadcastSigned(signedTransaction: string): Promise<BroadcastResult> {
     const res = await fetchWithTimeout(`${CFG.rpcUrl}/tx`, {
       method: "POST",
       timeoutMs: 8000,
       headers: { "content-type": "text/plain" },
-      body: signed,
+      body: signedTransaction,
     });
     const body = await res.text();
     if (!res.ok) throw new Error(body || `Broadcast failed HTTP ${res.status}`);

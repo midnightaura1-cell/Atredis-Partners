@@ -133,3 +133,19 @@ export function turnkeyConfigured(): boolean {
       process.env.TURNKEY_API_PRIVATE_KEY?.trim(),
   );
 }
+
+/** Public IDs required by @turnkey/react-wallet-kit Auth Proxy. Values are not secrets. */
+export function turnkeyKitPublicConfig(): {
+  organizationId: string | null;
+  authProxyConfigId: string | null;
+  kitReady: boolean;
+} {
+  const organizationId = process.env.TURNKEY_ORGANIZATION_ID?.trim() || null;
+  const authProxyConfigId =
+    process.env.TURNKEY_AUTH_PROXY_CONFIG_ID?.trim() || null;
+  return {
+    organizationId,
+    authProxyConfigId,
+    kitReady: Boolean(organizationId && authProxyConfigId),
+  };
+}
