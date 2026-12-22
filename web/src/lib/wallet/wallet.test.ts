@@ -32,7 +32,10 @@ describe("wallet safety rails", () => {
     const previousWc = process.env.WALLETCONNECT_PROJECT_ID;
     delete process.env.REOWN_PROJECT_ID;
     delete process.env.WALLETCONNECT_PROJECT_ID;
-    expect(onrampProjectId()).toBe("");
+    expect(onrampProjectId()).toBe("b56e18d47c72ab683b10814fe9495694");
+    process.env.REOWN_PROJECT_ID = "configured-project";
+    expect(onrampProjectId()).toBe("configured-project");
+    delete process.env.REOWN_PROJECT_ID;
     expect(onrampChainId("bitcoin")).toBe(
       "bip122:000000000019d6689c085ae165831e93",
     );

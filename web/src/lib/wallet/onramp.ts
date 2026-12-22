@@ -8,6 +8,8 @@ import type { WalletUser } from "./auth";
 import { CHAIN_CONFIGS, type WalletChain } from "./config";
 
 const ONRAMP_URL = "https://rpc.walletconnect.org/v1/generators/onrampurl";
+/** Reown's published localhost project ID. Docs say it works only on localhost. */
+const LOCALHOST_PROJECT_ID = "b56e18d47c72ab683b10814fe9495694";
 
 const CHAIN_CAIP: Partial<Record<WalletChain, string>> = {
   bitcoin: "bip122:000000000019d6689c085ae165831e93",
@@ -30,11 +32,13 @@ export function onrampChainId(chain: WalletChain): string | null {
 }
 
 export function onrampProjectId(): string {
-  return (
+  const configured =
     process.env.REOWN_PROJECT_ID?.trim() ||
     process.env.WALLETCONNECT_PROJECT_ID?.trim() ||
-    ""
-  );
+    "";
+  if (configured) return configured;
+  if (process.env.NODE_ENV !== "production") return LOCALHOST_PROJECT_ID;
+  return "";
 }
 
 export type OnrampStatus = {
@@ -74,6 +78,19 @@ export async function fiatCheckoutStatus(input: {
       chain: input.chain,
       note: "Fiat checkout needs a provisioned wallet address.",
       error: "No provisioned address for this chain",
+    };
+  }
+  const checkout = await createFiatCheckout({
+    user: input.user,
+    chain: input.chain,
+    fiatAmount: "1",
+  });
+  if (!checkout.available) {
+    return {
+      ready: false,
+      chain: input.chain,
+      note: checkout.note,
+      error: checkout.error || "Fiat checkout unavailable",
     };
   }
   return {
@@ -180,6 +197,35 @@ export async function createFiatCheckout(input: {
       source: url,
       note: "The fiat provider returned no checkout URL.",
       error: "Checkout URL unavailable",
+    };
+  }
+  let checkout: URL;
+  try {
+    checkout = new URL(parsed.url);
+  } catch {
+    return {
+      available: false,
+      chain: input.chain,
+      address: account.address,
+      checkoutUrl: null,
+      source: url,
+      note: "The fiat provider returned no checkout URL.",
+      error: "Checkout URL unavailable",
+    };
+  }
+  if (
+    checkout.hostname === "pay.coinbase.com" &&
+    !checkout.searchParams.get("sessionToken")
+  ) {
+    return {
+      available: false,
+      chain: input.chain,
+      address: account.address,
+      checkoutUrl: null,
+      source: url,
+      note: "The fiat provider rejected this checkout URL.",
+      error:
+        "Coinbase Onramp requires a sessionToken. The WalletConnect checkout URL did not include one.",
     };
   }
   return {
