@@ -66,9 +66,11 @@ export async function buildPortfolio(user: WalletUser) {
     }),
   );
 
-  const totalUsd = balances.every((b) => b.usd != null || !b.address)
-    ? balances.reduce((sum, b) => sum + (b.usd ?? 0), 0)
-    : null;
+  const priced = balances.filter((b) => b.address && b.available && b.usd != null);
+  const totalUsd =
+    priced.length > 0 && priced.length === balances.filter((b) => b.address).length
+      ? priced.reduce((sum, b) => sum + (b.usd ?? 0), 0)
+      : null;
 
   return {
     networkMode: "testnet",

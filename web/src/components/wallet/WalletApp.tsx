@@ -68,6 +68,10 @@ export function WalletApp() {
     network: string;
     qrDataUrl: string;
   } | null>(null);
+  const [receiveError, setReceiveError] = useState<string | null>(null);
+  const walletReady =
+    Boolean(portfolio?.providerConfigured) &&
+    portfolio?.walletStatus === "provisioned";
 
   const refresh = useCallback(async () => {
     const me = await fetch("/api/wallet/me", { cache: "no-store" });
@@ -185,14 +189,14 @@ export function WalletApp() {
   }
 
   async function loadReceive() {
-    setError(null);
+    setReceiveError(null);
     setQr(null);
     const res = await fetch(`/api/wallet/qr?chain=${receiveChain}`, {
       cache: "no-store",
     });
     const json = await res.json();
     if (!res.ok) {
-      setError(json.error || "Deposit address unavailable");
+      setReceiveError(json.error || "Deposit address unavailable");
       return;
     }
     setQr({
@@ -300,7 +304,8 @@ export function WalletApp() {
             <p className="text-amber-300">{portfolio.walletError}</p>
           ) : null}
           <p className="metric text-2xl text-white">
-            Portfolio: {formatUsd(portfolio.totalUsd)}
+            Portfolio:{" "}
+            {portfolio.totalUsd == null ? "Unavailable" : formatUsd(portfolio.totalUsd)}
           </p>
         </div>
       ) : null}
@@ -335,6 +340,12 @@ export function WalletApp() {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="panel space-y-4 p-5">
           <h3 className="font-display text-lg text-white">Send</h3>
+          {!walletReady ? (
+            <p className="text-sm text-amber-300">
+              Transfers stay disabled until Turnkey provisions real testnet
+              addresses.
+            </p>
+          ) : null}
           <form onSubmit={prepareSend} className="space-y-3">
             <select
               className="w-full rounded-lg border border-nexus-border bg-black/40 px-3 py-2 text-sm"
@@ -361,7 +372,7 @@ export function WalletApp() {
               required
             />
             <button
-              disabled={busy}
+              disabled={busy || !walletReady}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white disabled:opacity-50"
             >
               Review transfer
@@ -408,11 +419,15 @@ export function WalletApp() {
             <button
               type="button"
               onClick={loadReceive}
-              className="rounded-lg border border-nexus-border px-3 py-2 text-sm"
+              disabled={!walletReady}
+              className="rounded-lg border border-nexus-border px-3 py-2 text-sm disabled:opacity-50"
             >
               Show QR
             </button>
           </div>
+          {receiveError ? (
+            <p className="text-sm text-amber-300">{receiveError}</p>
+          ) : null}
           {qr ? (
             <div className="space-y-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
