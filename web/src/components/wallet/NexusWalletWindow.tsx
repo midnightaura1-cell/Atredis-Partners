@@ -64,22 +64,20 @@ type Quote = {
   error?: string;
 };
 
-const CHAINS: Array<{ id: Chain; label: string }> = [
-  { id: "cosmos", label: "IBC / Cosmos" },
-  { id: "bitcoin", label: "Bitcoin" },
-  { id: "ethereum", label: "Ethereum" },
-  { id: "solana", label: "Solana" },
-];
-
 const TABS: Tab[] = ["balance", "send", "receive", "buy", "sell", "swap"];
 
-export function NexusWalletWindow() {
+export function NexusWalletWindow({
+  chain,
+  appName,
+}: {
+  chain: Chain;
+  appName: string;
+}) {
   const [user, setUser] = useState<User | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"login" | "register">("register");
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
-  const [chain, setChain] = useState<Chain>("cosmos");
   const [tab, setTab] = useState<Tab>("balance");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -116,12 +114,14 @@ export function NexusWalletWindow() {
       const json = await portfolioRes.json();
       setPortfolio(json.portfolio);
     }
-    const channelRes = await fetch("/api/wallet/ibc/channels", { cache: "no-store" });
-    if (channelRes.ok) {
-      const json = await channelRes.json();
-      setChannels(json.channels ?? []);
+    if (chain === "cosmos") {
+      const channelRes = await fetch("/api/wallet/ibc/channels", { cache: "no-store" });
+      if (channelRes.ok) {
+        const json = await channelRes.json();
+        setChannels(json.channels ?? []);
+      }
     }
-  }, []);
+  }, [chain]);
 
   useEffect(() => {
     refresh().catch(() => undefined);
@@ -296,7 +296,7 @@ export function NexusWalletWindow() {
     <div className="min-h-screen bg-[#070b14] text-slate-100">
       <header className="flex items-center justify-between border-b border-nexus-border bg-[#0a1220] px-4 py-3">
         <div>
-          <div className="font-display text-sm font-semibold text-white">Nexus Wallet</div>
+          <div className="font-display text-sm font-semibold text-white">{appName}</div>
           <div className="text-[10px] uppercase tracking-[0.16em] text-slate-500">
             Connected to Nexus Security Lab
           </div>
@@ -313,6 +313,9 @@ export function NexusWalletWindow() {
               Install
             </button>
           ) : null}
+          <Link href="/nexus-wallet" className="text-xs text-cyan-300">
+            Apps
+          </Link>
           <Link href="/" className="text-xs text-cyan-300">
             Nexus
           </Link>
@@ -356,26 +359,6 @@ export function NexusWalletWindow() {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              {CHAINS.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setChain(item.id);
-                    setQuote(null);
-                    setQr(null);
-                    setPending(null);
-                    setSwapPending(null);
-                    setAmount("");
-                    setError(null);
-                  }}
-                  className={`rounded-lg border px-3 py-2 text-sm ${chain === item.id ? "border-cyan-400 text-white" : "border-nexus-border text-slate-400"}`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-
             <div className="flex flex-wrap gap-1">
               {TABS.map((item) => (
                 <button
@@ -396,7 +379,10 @@ export function NexusWalletWindow() {
             </div>
 
             {error ? <p className="text-sm text-amber-300">{error}</p> : null}
-            {portfolio?.walletError ? <p className="text-sm text-amber-300">{portfolio.walletError}</p> : null}
+            {user.wallet_error ? <p className="text-sm text-amber-300">{user.wallet_error}</p> : null}
+            {portfolio?.walletError && portfolio.walletError !== user.wallet_error ? (
+              <p className="text-sm text-amber-300">{portfolio.walletError}</p>
+            ) : null}
 
             {tab === "balance" ? (
               <section className="panel space-y-3 p-4">

@@ -40,7 +40,7 @@ export function OverviewDashboard({
             target="_blank"
             className="rounded-lg border border-nexus-border px-3 py-1.5 text-cyan-300"
           >
-            Open wallet window
+            Open wallet apps
           </Link>
           <span>
             Last fetch:{" "}

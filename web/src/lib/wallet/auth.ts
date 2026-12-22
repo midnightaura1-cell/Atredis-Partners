@@ -145,6 +145,28 @@ export async function getUserById(id: string): Promise<WalletUser | null> {
   return rows[0] ?? null;
 }
 
+/** Create Nexus addresses for a signed-in user whose wallet was never provisioned. */
+export async function ensureWalletProvisioned(
+  user: WalletUser,
+): Promise<WalletUser> {
+  const ready =
+    user.wallet_status === "provisioned" &&
+    (await hasCurrentNetworkAccounts(user.id)) &&
+    (await mpcProvider.hasKeys(user.id));
+  if (ready) {
+    if (user.wallet_error) {
+      await sql(
+        `update wallet_users set wallet_error = null where id = $1`,
+        [user.id],
+      );
+      return { ...user, wallet_error: null };
+    }
+    return user;
+  }
+  await provisionWalletForUser(user.id);
+  return (await getUserById(user.id)) ?? user;
+}
+
 export async function getSessionUser(
   token: string | undefined,
 ): Promise<WalletUser | null> {
@@ -170,7 +192,7 @@ export async function requireUser(): Promise<WalletUser> {
   if (!user) {
     throw new Error("Authentication required");
   }
-  return user;
+  return ensureWalletProvisioned(user);
 }
 
 export function sessionCookieOptions(maxAgeSec = 7 * 24 * 60 * 60) {

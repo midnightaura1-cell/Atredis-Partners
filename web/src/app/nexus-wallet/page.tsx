@@ -1,5 +1,5 @@
-import { NexusWalletWindow } from "@/components/wallet/NexusWalletWindow";
+import { WalletAppLauncher } from "@/components/wallet/WalletAppLauncher";
 
 export default function NexusWalletPage() {
-  return <NexusWalletWindow />;
+  return <WalletAppLauncher />;
 }

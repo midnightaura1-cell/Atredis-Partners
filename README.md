@@ -51,7 +51,14 @@ docker compose up --build
 
 ## Nexus Wallet window
 
-Open `/nexus-wallet` for a separate installable wallet connected to the same Nexus account. It shows live balances, send, receive, buy quotes, sell quotes, and swaps for IBC/Cosmos, Bitcoin, Ethereum, and Solana. Fiat buy and sell show live market conversions only. Swap execution is limited to live Jupiter and ParaSwap quotes after explicit approval. Cosmos swaps show a live Osmosis quote and do not bridge funds.
+Open `/nexus-wallet` to launch a separate installable app for each token, all connected to the same Nexus account:
+
+- `/nexus-wallet/ibc` — IBC / Cosmos Hub
+- `/nexus-wallet/bitcoin` — Bitcoin
+- `/nexus-wallet/ethereum` — Ethereum
+- `/nexus-wallet/solana` — Solana
+
+Each app shows live balances, send, receive, buy quotes, sell quotes, and swaps for that token only. Fiat buy and sell show live market conversions only. Swap execution is limited to live Jupiter and ParaSwap quotes after explicit approval. Cosmos swaps show a live Osmosis quote and do not bridge funds.
 
 ## Embedded wallet (mainnet)
 

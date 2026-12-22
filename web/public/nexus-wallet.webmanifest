@@ -1,7 +1,7 @@
 {
-  "name": "Nexus Wallet",
-  "short_name": "Nexus Wallet",
-  "description": "IBC, Bitcoin, Ethereum, and Solana wallet connected to Nexus",
+  "name": "Nexus Wallet Apps",
+  "short_name": "Wallet Apps",
+  "description": "Launcher for separate IBC, Bitcoin, Ethereum, and Solana wallet apps",
   "start_url": "/nexus-wallet",
   "scope": "/nexus-wallet",
   "display": "standalone",

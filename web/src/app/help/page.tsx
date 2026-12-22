@@ -25,7 +25,12 @@ export default function HelpPage() {
           <p>
             The embedded wallet signs on the Nexus server for Bitcoin, Ethereum,
             Solana, and Cosmos Hub mainnet. Transfers require explicit approval.
-            Private keys and seed phrases are never shown.
+            Private keys and seed phrases are never shown. Separate installable
+            apps are at <code className="text-cyan-300">/nexus-wallet/ibc</code>,{" "}
+            <code className="text-cyan-300">/nexus-wallet/bitcoin</code>,{" "}
+            <code className="text-cyan-300">/nexus-wallet/ethereum</code>, and{" "}
+            <code className="text-cyan-300">/nexus-wallet/solana</code>. Each app
+            uses the same Nexus account.
           </p>
         </section>
       </div>
