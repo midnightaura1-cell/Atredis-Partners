@@ -6,7 +6,7 @@ import type { WalletUser } from "./auth";
 import { writeAudit } from "./audit";
 import { getWalletAdapter } from "./chains";
 import {
-  assertTestnetOnly,
+  assertWalletNetwork,
   CHAIN_CONFIGS,
   MAINNET_TRANSFERS_ENABLED,
   type WalletChain,
@@ -62,8 +62,8 @@ export async function createIntent(input: {
   clientRequestId: string;
   ip?: string | null;
 }): Promise<TxIntent> {
-  if (MAINNET_TRANSFERS_ENABLED) {
-    throw new Error("Unexpected mainnet enablement");
+  if (!MAINNET_TRANSFERS_ENABLED) {
+    throw new Error("Mainnet transfers are disabled");
   }
   if (!turnkeyConfigured()) {
     throw new Error(
@@ -82,12 +82,13 @@ export async function createIntent(input: {
   await assertRateLimit(`intent:${input.user.id}`, 20, 60 * 60 * 1000);
 
   const cfg = CHAIN_CONFIGS[input.chain];
-  assertTestnetOnly(input.chain, cfg.network);
+  assertWalletNetwork(input.chain, cfg.network);
   validateAddress(input.chain, input.toAddress);
 
   const accounts = await listUserAccounts(input.user.id);
   const account = accounts.find((a) => a.chain === input.chain);
   if (!account) throw new Error("No provisioned address for chain");
+  validateAddress(input.chain, account.address);
   if (account.address === input.toAddress.trim()) {
     throw new Error("Recipient cannot be the sender address");
   }
@@ -207,7 +208,7 @@ export async function approveIntent(input: {
   if (intent.approval_nonce !== input.approvalNonce) {
     throw new Error("Approval nonce mismatch (possible replay)");
   }
-  assertTestnetOnly(intent.chain, intent.network);
+  assertWalletNetwork(intent.chain, intent.network);
   if (!intent.unsigned_payload) {
     throw new Error("Intent missing unsigned payload");
   }

@@ -15,7 +15,7 @@ import {
   KIT_CREATE_ACCOUNTS,
   KIT_WALLET_NAME,
   chainFromAddressFormat,
-  isMainnetBitcoinFormat,
+  isTestnetBitcoinFormat,
   missingKitAccounts,
 } from "@/lib/wallet/kit-accounts";
 
@@ -62,7 +62,7 @@ type HistoryRow = {
 };
 
 function accountChain(account: WalletAccount): WalletChain | null {
-  if (isMainnetBitcoinFormat(account.addressFormat)) return null;
+  if (isTestnetBitcoinFormat(account.addressFormat)) return null;
   return chainFromAddressFormat(account.addressFormat);
 }
 
@@ -354,7 +354,7 @@ export function TurnkeyKitWallet() {
     await run(async () => {
       const result = await handleSignMessage({
         walletAccount: account,
-        message: "Nexus Security Lab testnet message",
+        message: "Nexus Security Lab mainnet message",
         addEthereumPrefix: account.source === WalletSource.Connected,
       });
       setMessageSig(result.r && result.s ? `${result.r}${result.s}` : "signed");
@@ -425,7 +425,7 @@ export function TurnkeyKitWallet() {
           </h2>
           <p className="mt-1 text-sm text-slate-400">
             Signed in as {user?.userName || user?.userEmail || "Turnkey user"} ·
-            Testnet mode · Mainnet transfers disabled
+            Mainnet · Transfers require explicit approval
           </p>
         </div>
         <div className="flex gap-2">
@@ -469,8 +469,8 @@ export function TurnkeyKitWallet() {
         <div className="panel space-y-3 p-5">
           <h3 className="font-display text-lg text-white">Create wallet</h3>
           <p className="text-sm text-slate-400">
-            Creates one Turnkey wallet with Bitcoin testnet, Ethereum, Solana,
-            and Cosmos accounts. Seed phrases are not displayed.
+            Creates one Turnkey wallet with Bitcoin, Ethereum, Solana, and
+            Cosmos Hub mainnet accounts. Seed phrases are not displayed.
           </p>
           <button
             disabled={busy}
@@ -483,7 +483,7 @@ export function TurnkeyKitWallet() {
       ) : missing.length > 0 ? (
         <div className="panel space-y-3 p-5">
           <p className="text-sm text-slate-300">
-            This wallet is missing {missing.length} testnet account
+            This wallet is missing {missing.length} mainnet account
             {missing.length === 1 ? "" : "s"}.
           </p>
           <button
@@ -635,10 +635,10 @@ export function TurnkeyKitWallet() {
               value={sendChain}
               onChange={(e) => setSendChain(e.target.value as WalletChain)}
             >
-              <option value="bitcoin">Bitcoin Testnet</option>
-              <option value="ethereum">Ethereum Sepolia</option>
-              <option value="solana">Solana Devnet</option>
-              <option value="cosmos">Cosmos Theta (disabled)</option>
+              <option value="bitcoin">Bitcoin</option>
+              <option value="ethereum">Ethereum</option>
+              <option value="solana">Solana</option>
+              <option value="cosmos">Cosmos Hub (sends disabled)</option>
             </select>
             <input
               className="w-full rounded-lg border border-nexus-border bg-black/40 px-3 py-2 text-sm"
@@ -706,10 +706,10 @@ export function TurnkeyKitWallet() {
               value={receiveChain}
               onChange={(e) => setReceiveChain(e.target.value as WalletChain)}
             >
-              <option value="bitcoin">Bitcoin Testnet</option>
-              <option value="ethereum">Ethereum Sepolia</option>
-              <option value="solana">Solana Devnet</option>
-              <option value="cosmos">Cosmos Theta</option>
+              <option value="bitcoin">Bitcoin</option>
+              <option value="ethereum">Ethereum</option>
+              <option value="solana">Solana</option>
+              <option value="cosmos">Cosmos Hub</option>
             </select>
             <button
               type="button"

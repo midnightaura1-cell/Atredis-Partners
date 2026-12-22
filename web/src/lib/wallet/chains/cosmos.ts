@@ -23,7 +23,7 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 /**
- * Cosmos Hub theta testnet adapter.
+ * Cosmos Hub mainnet (cosmoshub-4) adapter.
  * Balance/fee/confirmation reads use public REST.
  * Signing/broadcast of bank sends and IBC transfers require Turnkey + full
  * protobuf construction; until that path is end-to-end tested, mutating calls
@@ -63,11 +63,11 @@ export const cosmosWalletAdapter: WalletChainAdapter = {
   },
 
   async estimateFee(): Promise<FeeEstimate> {
-    // Theta commonly uses a modest gas price; still refuse to invent if REST is down.
+    // Refuse to invent a fee if the public REST endpoint is down.
     const source = `${CFG.rpcUrl}/cosmos/base/tendermint/v1beta1/node_info`;
     try {
       await getJson(source);
-      const feeAtomic = 5000n; // 0.005 ATOM typical testnet fee budget
+      const feeAtomic = 5000n; // 0.005 ATOM fee budget pending verified signing
       return {
         available: true,
         feeAtomic: feeAtomic.toString(),

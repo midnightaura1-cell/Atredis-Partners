@@ -1,11 +1,15 @@
 import { sql } from "../db";
 import { fetchMarketQuotes } from "../markets";
-import { CHAIN_CONFIGS, type WalletChain, turnkeyConfigured } from "./config";
+import {
+  CHAIN_CONFIGS,
+  type WalletChain,
+  turnkeyConfigured,
+} from "./config";
+import { validateAddress } from "./address";
 import { getWalletAdapter, CHAIN_INTEGRATION_STATUS } from "./chains";
-import type { WalletUser } from "./auth";
 
 export async function listUserAccounts(userId: string) {
-  return sql<{
+  const rows = await sql<{
     chain: WalletChain;
     network: string;
     address: string;
@@ -13,9 +17,30 @@ export async function listUserAccounts(userId: string) {
     `select chain, network, address from wallet_accounts where user_id = $1 order by chain`,
     [userId],
   );
+  return rows.filter((row) => {
+    const cfg = CHAIN_CONFIGS[row.chain];
+    if (!cfg || row.network !== cfg.network) return false;
+    try {
+      validateAddress(row.chain, row.address);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
-export async function buildPortfolio(user: WalletUser) {
+export async function hasCurrentNetworkAccounts(userId: string): Promise<boolean> {
+  const accounts = await listUserAccounts(userId);
+  return (Object.keys(CHAIN_CONFIGS) as WalletChain[]).every((chain) =>
+    accounts.some((account) => account.chain === chain),
+  );
+}
+
+export async function buildPortfolio(user: {
+  id: string;
+  wallet_status: string;
+  wallet_error: string | null;
+}) {
   const accounts = await listUserAccounts(user.id);
   const markets = await fetchMarketQuotes();
   const priceBySymbol = new Map(
@@ -73,8 +98,8 @@ export async function buildPortfolio(user: WalletUser) {
       : null;
 
   return {
-    networkMode: "testnet",
-    mainnetTransfersEnabled: false,
+    networkMode: "mainnet",
+    mainnetTransfersEnabled: true,
     providerConfigured: turnkeyConfigured(),
     walletStatus: user.wallet_status,
     walletError: user.wallet_error,
@@ -82,6 +107,6 @@ export async function buildPortfolio(user: WalletUser) {
     totalUsd,
     marketsAvailable: markets.available,
     disclaimer:
-      "Balances and addresses come only from Turnkey-provisioned accounts and live testnet RPCs. Nothing is fabricated. Mainnet transfers remain disabled.",
+      "Balances and addresses come only from Turnkey-provisioned accounts and live mainnet RPCs. Nothing is fabricated.",
   };
 }

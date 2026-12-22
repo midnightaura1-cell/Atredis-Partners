@@ -279,7 +279,7 @@ export function WalletApp() {
             Embedded Wallet
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Signed in as {user.email} · Testnet mode · Mainnet transfers disabled
+            Signed in as {user.email} · Mainnet · Transfers require explicit approval
           </p>
         </div>
         <button
@@ -342,7 +342,7 @@ export function WalletApp() {
           <h3 className="font-display text-lg text-white">Send</h3>
           {!walletReady ? (
             <p className="text-sm text-amber-300">
-              Transfers stay disabled until Turnkey provisions real testnet
+              Transfers stay disabled until Turnkey provisions real mainnet
               addresses.
             </p>
           ) : null}
@@ -352,10 +352,10 @@ export function WalletApp() {
               value={sendChain}
               onChange={(e) => setSendChain(e.target.value)}
             >
-              <option value="bitcoin">Bitcoin Testnet</option>
-              <option value="ethereum">Ethereum Sepolia</option>
-              <option value="solana">Solana Devnet</option>
-              <option value="cosmos">Cosmos Theta (disabled)</option>
+              <option value="bitcoin">Bitcoin</option>
+              <option value="ethereum">Ethereum</option>
+              <option value="solana">Solana</option>
+              <option value="cosmos">Cosmos Hub (sends disabled)</option>
             </select>
             <input
               className="w-full rounded-lg border border-nexus-border bg-black/40 px-3 py-2 text-sm"
@@ -372,7 +372,7 @@ export function WalletApp() {
               required
             />
             <button
-              disabled={busy || !walletReady}
+              disabled={busy || !walletReady || sendChain === "cosmos"}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white disabled:opacity-50"
             >
               Review transfer
@@ -411,10 +411,10 @@ export function WalletApp() {
               value={receiveChain}
               onChange={(e) => setReceiveChain(e.target.value)}
             >
-              <option value="bitcoin">Bitcoin Testnet</option>
-              <option value="ethereum">Ethereum Sepolia</option>
-              <option value="solana">Solana Devnet</option>
-              <option value="cosmos">Cosmos Theta</option>
+              <option value="bitcoin">Bitcoin</option>
+              <option value="ethereum">Ethereum</option>
+              <option value="solana">Solana</option>
+              <option value="cosmos">Cosmos Hub</option>
             </select>
             <button
               type="button"

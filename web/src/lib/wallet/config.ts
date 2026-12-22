@@ -1,9 +1,10 @@
 /**
  * Wallet network policy.
- * Mainnet transfers stay disabled until provider configuration and security review.
+ * Wallet reads and transfers use mainnet public endpoints.
+ * Cosmos sends stay disabled until bank/IBC signing is end-to-end verified.
  */
-export const MAINNET_TRANSFERS_ENABLED = false;
-export const WALLET_NETWORK_MODE = "testnet" as const;
+export const MAINNET_TRANSFERS_ENABLED = true;
+export const WALLET_NETWORK_MODE = "mainnet" as const;
 
 export type WalletChain = "bitcoin" | "ethereum" | "solana" | "cosmos";
 
@@ -17,7 +18,7 @@ export type ChainNetworkConfig = {
   rpcUrl: string;
   explorerTxUrl?: (hash: string) => string;
   minConfirmations: number;
-  /** Atomic-unit withdrawal cap while on testnet. */
+  /** Atomic-unit withdrawal cap. */
   maxSendAtomic: bigint;
   dailySendLimitAtomic: bigint;
 };
@@ -25,60 +26,61 @@ export type ChainNetworkConfig = {
 export const CHAIN_CONFIGS: Record<WalletChain, ChainNetworkConfig> = {
   bitcoin: {
     chain: "bitcoin",
-    network: "bitcoin-testnet",
-    displayName: "Bitcoin Testnet",
+    network: "bitcoin-mainnet",
+    displayName: "Bitcoin",
     nativeAsset: "BTC",
     decimals: 8,
-    testnet: true,
-    rpcUrl: "https://blockstream.info/testnet/api",
-    explorerTxUrl: (hash) => `https://blockstream.info/testnet/tx/${hash}`,
+    testnet: false,
+    rpcUrl: "https://blockstream.info/api",
+    explorerTxUrl: (hash) => `https://blockstream.info/tx/${hash}`,
     minConfirmations: 1,
-    maxSendAtomic: 100_000_000n, // 1 tBTC
+    maxSendAtomic: 100_000_000n, // 1 BTC
     dailySendLimitAtomic: 200_000_000n,
   },
   ethereum: {
     chain: "ethereum",
-    network: "ethereum-sepolia",
-    displayName: "Ethereum Sepolia",
+    network: "ethereum-mainnet",
+    displayName: "Ethereum",
     nativeAsset: "ETH",
     decimals: 18,
-    testnet: true,
+    testnet: false,
     rpcUrl:
-      process.env.ETH_SEPOLIA_RPC_URL?.trim() ||
-      "https://ethereum-sepolia-rpc.publicnode.com",
-    explorerTxUrl: (hash) => `https://sepolia.etherscan.io/tx/${hash}`,
+      process.env.ETH_RPC_URL?.trim() ||
+      process.env.ETH_MAINNET_RPC_URL?.trim() ||
+      "https://ethereum.publicnode.com",
+    explorerTxUrl: (hash) => `https://etherscan.io/tx/${hash}`,
     minConfirmations: 1,
-    maxSendAtomic: 10n ** 18n, // 1 Sepolia ETH
+    maxSendAtomic: 10n ** 18n, // 1 ETH
     dailySendLimitAtomic: 2n * 10n ** 18n,
   },
   solana: {
     chain: "solana",
-    network: "solana-devnet",
-    displayName: "Solana Devnet",
+    network: "solana-mainnet",
+    displayName: "Solana",
     nativeAsset: "SOL",
     decimals: 9,
-    testnet: true,
+    testnet: false,
     rpcUrl:
-      process.env.SOLANA_DEVNET_RPC_URL?.trim() ||
-      "https://api.devnet.solana.com",
-    explorerTxUrl: (hash) =>
-      `https://explorer.solana.com/tx/${hash}?cluster=devnet`,
+      process.env.SOLANA_RPC_URL?.trim() ||
+      process.env.SOLANA_MAINNET_RPC_URL?.trim() ||
+      "https://api.mainnet-beta.solana.com",
+    explorerTxUrl: (hash) => `https://explorer.solana.com/tx/${hash}`,
     minConfirmations: 1,
     maxSendAtomic: 5n * 10n ** 9n, // 5 SOL
     dailySendLimitAtomic: 10n * 10n ** 9n,
   },
   cosmos: {
     chain: "cosmos",
-    network: "cosmoshub-theta-testnet",
-    displayName: "Cosmos Hub Theta Testnet",
+    network: "cosmoshub-4",
+    displayName: "Cosmos Hub",
     nativeAsset: "ATOM",
     decimals: 6,
-    testnet: true,
+    testnet: false,
     rpcUrl:
-      process.env.COSMOS_THETA_REST?.trim() ||
-      "https://cosmos-testnet-api.polkachu.com",
+      process.env.COSMOS_HUB_REST?.trim() ||
+      "https://cosmos-rest.publicnode.com",
     explorerTxUrl: (hash) =>
-      `https://explorer.theta-testnet.polypore.xyz/transactions/${hash}`,
+      `https://www.mintscan.io/cosmos/tx/${hash}`,
     minConfirmations: 1,
     maxSendAtomic: 10_000_000n, // 10 ATOM
     dailySendLimitAtomic: 20_000_000n,
@@ -89,8 +91,8 @@ export const TURNKEY_ACCOUNTS = [
   {
     chain: "bitcoin" as const,
     curve: "CURVE_SECP256K1",
-    path: "m/84'/1'/0'/0/0",
-    addressFormat: "ADDRESS_FORMAT_BITCOIN_TESTNET_P2WPKH",
+    path: "m/84'/0'/0'/0/0",
+    addressFormat: "ADDRESS_FORMAT_BITCOIN_MAINNET_P2WPKH",
   },
   {
     chain: "ethereum" as const,
@@ -112,18 +114,23 @@ export const TURNKEY_ACCOUNTS = [
   },
 ];
 
-export function assertTestnetOnly(chain: WalletChain, network: string): void {
+export function assertWalletNetwork(chain: WalletChain, network: string): void {
   const cfg = CHAIN_CONFIGS[chain];
   if (!cfg) throw new Error("Unknown chain");
   if (cfg.network !== network) {
     throw new Error("Network mismatch for chain adapter");
   }
-  if (!MAINNET_TRANSFERS_ENABLED && !cfg.testnet) {
+  if (cfg.testnet || network.includes("testnet") || network.includes("sepolia") || network.includes("devnet")) {
+    throw new Error("Wallet operations use mainnet only");
+  }
+  if (!MAINNET_TRANSFERS_ENABLED) {
     throw new Error("Mainnet transfers are disabled");
   }
-  if (!MAINNET_TRANSFERS_ENABLED && network.includes("mainnet")) {
-    throw new Error("Mainnet transfers are disabled");
-  }
+}
+
+/** @deprecated Use assertWalletNetwork. Kept so older call sites fail closed on testnet names. */
+export function assertTestnetOnly(chain: WalletChain, network: string): void {
+  assertWalletNetwork(chain, network);
 }
 
 export function turnkeyConfigured(): boolean {

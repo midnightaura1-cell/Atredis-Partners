@@ -10,6 +10,7 @@ import {
   verifyPassword,
 } from "./crypto";
 import { assertRateLimit } from "./rate-limit";
+import { hasCurrentNetworkAccounts } from "./portfolio";
 import { provisionWalletForUser } from "./provision";
 
 export const SESSION_COOKIE = "nexus_wallet_session";
@@ -95,7 +96,10 @@ export async function loginUser(input: {
     throw new Error("Invalid email or password");
   }
 
-  if (row.wallet_status !== "provisioned") {
+  if (
+    row.wallet_status !== "provisioned" ||
+    !(await hasCurrentNetworkAccounts(row.id))
+  ) {
     await provisionWalletForUser(row.id);
   }
 

@@ -4,14 +4,14 @@
  */
 import { TURNKEY_ACCOUNTS, type WalletChain } from "./config";
 
-export const KIT_WALLET_NAME = "Nexus Testnet Wallet";
+export const KIT_WALLET_NAME = "Nexus Mainnet Wallet";
 
 export const KIT_CREATE_ACCOUNTS = TURNKEY_ACCOUNTS.map((account) => ({
   curve: account.curve as "CURVE_SECP256K1" | "CURVE_ED25519",
   pathFormat: "PATH_FORMAT_BIP32" as const,
   path: account.path,
   addressFormat: account.addressFormat as
-    | "ADDRESS_FORMAT_BITCOIN_TESTNET_P2WPKH"
+    | "ADDRESS_FORMAT_BITCOIN_MAINNET_P2WPKH"
     | "ADDRESS_FORMAT_ETHEREUM"
     | "ADDRESS_FORMAT_SOLANA"
     | "ADDRESS_FORMAT_COSMOS",
@@ -21,11 +21,11 @@ export function chainFromAddressFormat(
   addressFormat: string | undefined,
 ): WalletChain | null {
   switch (addressFormat) {
-    case "ADDRESS_FORMAT_BITCOIN_TESTNET_P2WPKH":
-    case "ADDRESS_FORMAT_BITCOIN_TESTNET_P2PKH":
-    case "ADDRESS_FORMAT_BITCOIN_TESTNET_P2SH":
-    case "ADDRESS_FORMAT_BITCOIN_TESTNET_P2WSH":
-    case "ADDRESS_FORMAT_BITCOIN_TESTNET_P2TR":
+    case "ADDRESS_FORMAT_BITCOIN_MAINNET_P2WPKH":
+    case "ADDRESS_FORMAT_BITCOIN_MAINNET_P2PKH":
+    case "ADDRESS_FORMAT_BITCOIN_MAINNET_P2SH":
+    case "ADDRESS_FORMAT_BITCOIN_MAINNET_P2WSH":
+    case "ADDRESS_FORMAT_BITCOIN_MAINNET_P2TR":
       return "bitcoin";
     case "ADDRESS_FORMAT_ETHEREUM":
       return "ethereum";
@@ -38,8 +38,8 @@ export function chainFromAddressFormat(
   }
 }
 
-export function isMainnetBitcoinFormat(addressFormat: string | undefined): boolean {
-  return Boolean(addressFormat?.includes("BITCOIN_MAINNET"));
+export function isTestnetBitcoinFormat(addressFormat: string | undefined): boolean {
+  return Boolean(addressFormat?.includes("BITCOIN_TESTNET"));
 }
 
 export function transactionTypeForChain(

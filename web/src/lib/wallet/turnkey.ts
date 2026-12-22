@@ -45,7 +45,7 @@ export class TurnkeyProvider {
         pathFormat: "PATH_FORMAT_BIP32" as const,
         path: a.path,
         addressFormat: a.addressFormat as
-          | "ADDRESS_FORMAT_BITCOIN_TESTNET_P2WPKH"
+          | "ADDRESS_FORMAT_BITCOIN_MAINNET_P2WPKH"
           | "ADDRESS_FORMAT_ETHEREUM"
           | "ADDRESS_FORMAT_SOLANA"
           | "ADDRESS_FORMAT_COSMOS",
