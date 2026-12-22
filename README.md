@@ -58,7 +58,7 @@ Open `/nexus-wallet` to launch a separate installable app for each token, all co
 - `/nexus-wallet/ethereum` — Ethereum
 - `/nexus-wallet/solana` — Solana
 
-Each app shows live balances, send, receive, buy quotes, sell quotes, and swaps for that token only. Fiat buy and sell show live market conversions only. Swap execution is limited to live Jupiter and ParaSwap quotes after explicit approval. Cosmos swaps show a live Osmosis quote and do not bridge funds.
+Each app shows live balances, send, receive, buy quotes, sell quotes, and swaps for that token only. Fiat quotes are live market conversions. Fiat buy checkout uses the WalletConnect onramp URL generator and stays closed until `REOWN_PROJECT_ID` is configured and the provider returns a checkout URL. A checkout is not a fill. The balance changes only after the chain shows the deposit. Fiat sell stays unavailable. Swap execution is limited to live Jupiter and ParaSwap quotes after explicit approval. Cosmos swaps show a live Osmosis quote and do not bridge funds.
 
 ## Embedded wallet (mainnet)
 

@@ -1,6 +1,6 @@
 /**
  * Buy, sell, and swap quotes from live public venues.
- * Fiat execution stays closed. Swap broadcast requires the Nexus signer and explicit approval.
+ * Fiat quotes are conversions only. Fiat buy checkout is a separate onramp URL and is not a fill. Swap broadcast requires the Nexus signer and explicit approval.
  */
 import {
   createPublicClient,
@@ -124,7 +124,10 @@ export async function quoteFiat(input: {
     priceUsd: price,
     source,
     executable: false,
-    note: "Live market conversion only. Fiat buy and sell are not connected to an execution venue.",
+    note:
+      input.side === "buy"
+        ? "Live market conversion only. A fiat checkout opens only when the WalletConnect onramp accepts the request. The balance changes after the chain shows the deposit."
+        : "Live market conversion only. Fiat sell is not connected to an execution venue.",
   };
 }
 

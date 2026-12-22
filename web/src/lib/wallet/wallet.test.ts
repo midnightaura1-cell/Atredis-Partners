@@ -10,6 +10,7 @@ import { hashPassword, verifyPassword } from "./crypto";
 import { denomHash, validateIbcReceiver } from "./ibc";
 import { parseCosmosPayload } from "./cosmos-tx";
 import { bitcoinConfirmations } from "./chains/bitcoin";
+import { onrampChainId, onrampProjectId } from "./onramp";
 
 describe("wallet safety rails", () => {
   it("allows mainnet wallet networks and rejects testnets", () => {
@@ -24,6 +25,24 @@ describe("wallet safety rails", () => {
 
   it("uses the local Nexus signer", () => {
     expect(walletSignerReady()).toBe(true);
+  });
+
+  it("does not treat a missing WalletConnect project ID as a fiat fill", () => {
+    const previous = process.env.REOWN_PROJECT_ID;
+    const previousWc = process.env.WALLETCONNECT_PROJECT_ID;
+    delete process.env.REOWN_PROJECT_ID;
+    delete process.env.WALLETCONNECT_PROJECT_ID;
+    expect(onrampProjectId()).toBe("");
+    expect(onrampChainId("bitcoin")).toBe(
+      "bip122:000000000019d6689c085ae165831e93",
+    );
+    expect(onrampChainId("ethereum")).toBe("eip155:1");
+    expect(onrampChainId("solana")).toBe(
+      "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+    );
+    expect(onrampChainId("cosmos")).toBeNull();
+    if (previous) process.env.REOWN_PROJECT_ID = previous;
+    if (previousWc) process.env.WALLETCONNECT_PROJECT_ID = previousWc;
   });
 
   it("validates chain-specific addresses", () => {

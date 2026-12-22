@@ -95,6 +95,9 @@ export function NexusWalletWindow({
   const [pending, setPending] = useState<Intent | null>(null);
   const [qr, setQr] = useState<{ address: string; network: string; qrDataUrl: string } | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [checkoutNote, setCheckoutNote] = useState<string | null>(null);
+  const [checkoutReady, setCheckoutReady] = useState(false);
+  const [checkoutBlock, setCheckoutBlock] = useState<string | null>(null);
   const [swapPending, setSwapPending] = useState<{
     id: string;
     approval_nonce: string;
@@ -140,6 +143,37 @@ export function NexusWalletWindow({
     }, 20000);
     return () => window.clearInterval(id);
   }, [refresh]);
+
+  useEffect(() => {
+    if (tab !== "buy" || !user) {
+      setCheckoutReady(false);
+      setCheckoutBlock(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/wallet/trade/onramp?chain=${chain}`, { cache: "no-store" })
+      .then(async (res) => {
+        const json = await res.json();
+        if (cancelled) return;
+        if (!res.ok) {
+          setCheckoutReady(false);
+          setCheckoutBlock(json.error || "Fiat checkout unavailable");
+          return;
+        }
+        const status = json.status as { ready?: boolean; error?: string; note?: string };
+        setCheckoutReady(Boolean(status.ready));
+        setCheckoutBlock(status.ready ? null : status.error || status.note || "Fiat checkout unavailable");
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCheckoutReady(false);
+          setCheckoutBlock("Fiat checkout unavailable");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, chain, user]);
 
   useEffect(() => {
     const onPrompt = (event: Event) => {
@@ -232,10 +266,41 @@ export function NexusWalletWindow({
     setQr({ address: json.address, network: json.network, qrDataUrl: json.qrDataUrl });
   }
 
+  async function startFiatCheckout() {
+    setBusy(true);
+    setError(null);
+    setCheckoutNote(null);
+    try {
+      const res = await fetch("/api/wallet/trade/onramp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ chain, amount }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Fiat checkout unavailable");
+      const checkout = json.checkout as {
+        available: boolean;
+        checkoutUrl: string | null;
+        note: string;
+        error?: string;
+      };
+      if (!checkout.available || !checkout.checkoutUrl) {
+        throw new Error(checkout.error || checkout.note || "Fiat checkout unavailable");
+      }
+      setCheckoutNote(checkout.note);
+      window.open(checkout.checkoutUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Fiat checkout failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function loadQuote(kind: "fiat" | "swap", side: "buy" | "sell") {
     setBusy(true);
     setError(null);
     setQuote(null);
+    setCheckoutNote(null);
     try {
       const res = await fetch("/api/wallet/trade/quote", {
         method: "POST",
@@ -382,6 +447,7 @@ export function NexusWalletWindow({
                   onClick={() => {
                     setTab(item);
                     setQuote(null);
+                    setCheckoutNote(null);
                     setPending(null);
                     setSwapPending(null);
                     setAmount("");
@@ -517,14 +583,28 @@ export function NexusWalletWindow({
                 <button disabled={busy} onClick={() => loadQuote("fiat", tab)} className="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white">
                   Get live quote
                 </button>
+                {tab === "buy" && checkoutBlock ? (
+                  <p className="text-sm text-amber-200">{checkoutBlock}</p>
+                ) : null}
                 {quote ? (
                   <div className="text-sm text-slate-300">
                     <p>{quote.available ? `${quote.amountOut} ${quote.outputAsset}` : "Unavailable"}</p>
                     <p className="text-xs text-slate-500">{quote.note}</p>
                     {quote.error ? <p className="text-xs text-amber-300">{quote.error}</p> : null}
-                    <button disabled className="mt-2 rounded-lg border border-nexus-border px-3 py-2 text-sm opacity-50">
-                      Fiat execution unavailable
-                    </button>
+                    {checkoutNote ? <p className="text-xs text-slate-400">{checkoutNote}</p> : null}
+                    {tab === "buy" ? (
+                      <button
+                        disabled={busy || !amount || !checkoutReady}
+                        onClick={startFiatCheckout}
+                        className="mt-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm text-white disabled:opacity-50"
+                      >
+                        Buy with fiat
+                      </button>
+                    ) : (
+                      <button disabled className="mt-2 rounded-lg border border-nexus-border px-3 py-2 text-sm opacity-50">
+                        Fiat sell unavailable
+                      </button>
+                    )}
                   </div>
                 ) : null}
               </section>
