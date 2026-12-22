@@ -19,6 +19,18 @@ export function WalletAppLauncher() {
         <p className="text-sm text-slate-400">
           Each token has its own wallet app. Open one to install it separately. All apps use the same Nexus account.
         </p>
+        <Link
+          href="/nexus-wallet/fiat"
+          className="panel flex items-center justify-between p-4 text-white"
+        >
+          <span>
+            <span className="block font-display text-lg">Fiat</span>
+            <span className="text-xs text-slate-400">
+              Connect a bank, deposit fiat, and review crypto buys from that balance
+            </span>
+          </span>
+          <span className="text-xs text-cyan-300">Open</span>
+        </Link>
         {WALLET_APPS.map((app) => (
           <Link
             key={app.slug}

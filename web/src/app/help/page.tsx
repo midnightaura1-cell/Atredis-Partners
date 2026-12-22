@@ -30,7 +30,11 @@ export default function HelpPage() {
             <code className="text-cyan-300">/nexus-wallet/bitcoin</code>,{" "}
             <code className="text-cyan-300">/nexus-wallet/ethereum</code>, and{" "}
             <code className="text-cyan-300">/nexus-wallet/solana</code>. Each app
-            uses the same Nexus account.
+            uses the same Nexus account. Nexus Fiat is at{" "}
+            <code className="text-cyan-300">/nexus-wallet/fiat</code>. A bank
+            account is connected only after micro-deposit verification, and the
+            fiat balance changes only after the bank rail reports a deposit
+            settled.
           </p>
         </section>
       </div>

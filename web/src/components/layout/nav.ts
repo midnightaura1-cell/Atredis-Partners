@@ -12,6 +12,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/nexus-wallet/bitcoin", label: "Bitcoin Wallet", group: "Overview" },
   { href: "/nexus-wallet/ethereum", label: "Ethereum Wallet", group: "Overview" },
   { href: "/nexus-wallet/solana", label: "Solana Wallet", group: "Overview" },
+  { href: "/nexus-wallet/fiat", label: "Fiat", group: "Overview" },
   { href: "/networks/bitcoin", label: "Bitcoin (BTC)", group: "Blockchain Networks" },
   { href: "/networks/ethereum", label: "Ethereum (ETH)", group: "Blockchain Networks" },
   { href: "/networks/solana", label: "Solana (SOL)", group: "Blockchain Networks" },

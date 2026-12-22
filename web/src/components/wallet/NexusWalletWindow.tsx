@@ -583,6 +583,15 @@ export function NexusWalletWindow({
                 <button disabled={busy} onClick={() => loadQuote("fiat", tab)} className="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white">
                   Get live quote
                 </button>
+                {tab === "buy" ? (
+                  <p className="text-xs text-slate-400">
+                    Bank deposits use{" "}
+                    <Link href="/nexus-wallet/fiat" className="text-cyan-300">
+                      Nexus Fiat
+                    </Link>
+                    . Buying from that fiat balance stays closed until a venue can deliver the coins.
+                  </p>
+                ) : null}
                 {tab === "buy" && selected?.address ? (
                   <p className="break-all font-mono text-xs text-slate-400">
                     Wallet address for checkout: {selected.address}
