@@ -14,6 +14,9 @@ import {
   meldCheckoutUrl,
   onrampAssetCode,
   onrampProjectId,
+  stripeCheckoutUrl,
+  stripeRoute,
+  stripeSessionMatches,
   widgetPageMatches,
 } from "./onramp";
 
@@ -45,6 +48,30 @@ describe("wallet safety rails", () => {
     expect(onrampAssetCode("ethereum")).toBe("ETH");
     expect(onrampAssetCode("solana")).toBe("SOL");
     expect(onrampAssetCode("cosmos")).toBe("ATOM");
+    expect(stripeRoute("bitcoin")).toEqual({ currency: "btc", network: "bitcoin" });
+    expect(stripeRoute("ethereum")).toEqual({ currency: "eth", network: "ethereum" });
+    expect(stripeRoute("solana")).toEqual({ currency: "sol", network: "solana" });
+    expect(stripeRoute("cosmos")).toBeNull();
+    expect(
+      stripeCheckoutUrl("https://crypto.link.com?session_hash=abc123"),
+    ).toBe("https://crypto.link.com/?session_hash=abc123");
+    expect(stripeCheckoutUrl("https://meldcrypto.com?wt=abc123")).toBeNull();
+    expect(
+      stripeSessionMatches(
+        {
+          destination_currency: "btc",
+          destination_network: "bitcoin",
+          source_amount: "25.00",
+          wallet_addresses: { bitcoin: "bc1qwly3jv0p0g30z79mslethewd30j5yctk0grrkf" },
+        },
+        {
+          address: "bc1qwly3jv0p0g30z79mslethewd30j5yctk0grrkf",
+          currency: "btc",
+          network: "bitcoin",
+          amount: "25.00",
+        },
+      ),
+    ).toBe(true);
     expect(
       meldCheckoutUrl("https://meldcrypto.com?wt=abc123"),
     ).toBe("https://meldcrypto.com/?wt=abc123");

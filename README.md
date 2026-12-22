@@ -58,7 +58,7 @@ Open `/nexus-wallet` to launch a separate installable app for each token, all co
 - `/nexus-wallet/ethereum` — Ethereum
 - `/nexus-wallet/solana` — Solana
 
-Each app shows live balances, send, receive, buy quotes, sell quotes, and swaps for that token only. Fiat quotes are live market conversions. Fiat buy checkout opens a Meld widget URL from WalletConnect. Local development uses Reown's published localhost project ID when `REOWN_PROJECT_ID` is empty. Production stays closed until a dashboard project ID is set. Checkout stays closed unless the returned page includes the wallet address and the requested asset. A checkout is not a fill. The balance changes only after the chain shows the deposit. Fiat sell stays unavailable. Swap execution is limited to live Jupiter and ParaSwap quotes after explicit approval. Cosmos swaps show a live Osmosis quote and do not bridge funds.
+Each app shows live balances, send, receive, buy quotes, sell quotes, and swaps for that token only. Fiat quotes are live market conversions. Bitcoin, Ethereum, and Solana fiat buy opens a Stripe Link checkout for the provisioned wallet address. The buyer signs in to Link on that checkout. Cosmos fiat buy stays on the Meld widget because Stripe does not offer ATOM. Checkout stays closed unless the Stripe session includes the wallet address, asset, network, and amount. A checkout is not a fill. The balance changes only after the chain shows the deposit. Fiat sell stays unavailable. Swap execution is limited to live Jupiter and ParaSwap quotes after explicit approval. Cosmos swaps show a live Osmosis quote and do not bridge funds.
 
 ## Embedded wallet (mainnet)
 
