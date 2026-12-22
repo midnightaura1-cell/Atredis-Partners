@@ -34,7 +34,8 @@ export default function HelpPage() {
             <code className="text-cyan-300">/nexus-wallet/fiat</code>. A bank
             account is connected only after micro-deposit verification, and the
             fiat balance changes only after the bank rail reports a deposit
-            settled.
+            settled. Instant connect signs in to the bank through Stripe.
+            Manual micro-deposits are the fallback and are not instant.
           </p>
         </section>
       </div>

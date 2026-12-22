@@ -7,6 +7,7 @@ type User = { id: string; email: string };
 
 type FiatState = {
   railReady: boolean;
+  instantReady: boolean;
   railNote: string;
   availableUsd: string;
   pendingUsd: string;
@@ -23,6 +24,39 @@ type FiatState = {
   deposits: Array<{ id: string; amountUsd: string; status: string; createdAt: string }>;
   buyNote: string;
 };
+
+type StripeBankResult = {
+  error?: { message?: string };
+  setupIntent?: { id?: string; status?: string };
+};
+
+type StripeClient = {
+  collectBankAccountForSetup: (input: {
+    clientSecret: string;
+    params: {
+      payment_method_type: "us_bank_account";
+      payment_method_data: { billing_details: { name: string; email: string } };
+    };
+  }) => Promise<StripeBankResult>;
+  confirmUsBankAccountSetup: (clientSecret: string) => Promise<StripeBankResult>;
+};
+
+function loadStripeJs(): Promise<(key: string) => StripeClient> {
+  const existing = (window as unknown as { Stripe?: (key: string) => StripeClient }).Stripe;
+  if (existing) return Promise.resolve(existing);
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://js.stripe.com/v3/";
+    script.async = true;
+    script.onload = () => {
+      const loaded = (window as unknown as { Stripe?: (key: string) => StripeClient }).Stripe;
+      if (!loaded) reject(new Error("Stripe.js did not load"));
+      else resolve(loaded);
+    };
+    script.onerror = () => reject(new Error("Stripe.js did not load"));
+    document.head.appendChild(script);
+  });
+}
 
 const CHAINS = [
   { id: "bitcoin", label: "Bitcoin" },
@@ -46,6 +80,7 @@ export function NexusFiatWindow() {
   const [routingNumber, setRoutingNumber] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [connectAuthorized, setConnectAuthorized] = useState(false);
+  const [instantAuthorized, setInstantAuthorized] = useState(false);
   const [amountOne, setAmountOne] = useState("");
   const [amountTwo, setAmountTwo] = useState("");
   const [descriptorCode, setDescriptorCode] = useState("");
@@ -200,6 +235,86 @@ export function NexusFiatWindow() {
                 className="panel space-y-3 p-4"
                 onSubmit={async (event) => {
                   event.preventDefault();
+                  setBusy(true);
+                  setError(null);
+                  setNote(null);
+                  try {
+                    const start = await fetch("/api/wallet/fiat/instant", {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({ holderName, authorized: instantAuthorized }),
+                    });
+                    const started = await start.json();
+                    if (!start.ok) throw new Error(started.error || "Instant bank connect failed");
+                    const session = started.session as {
+                      clientSecret: string;
+                      publishableKey: string;
+                      setupIntentId: string;
+                    };
+                    const Stripe = await loadStripeJs();
+                    const stripe = Stripe(session.publishableKey);
+                    const collected = await stripe.collectBankAccountForSetup({
+                      clientSecret: session.clientSecret,
+                      params: {
+                        payment_method_type: "us_bank_account",
+                        payment_method_data: {
+                          billing_details: { name: holderName, email: user.email },
+                        },
+                      },
+                    });
+                    if (collected.error) throw new Error(collected.error.message || "Bank sign-in failed");
+                    let status = collected.setupIntent?.status;
+                    if (status === "requires_confirmation") {
+                      const confirmed = await stripe.confirmUsBankAccountSetup(session.clientSecret);
+                      if (confirmed.error) throw new Error(confirmed.error.message || "Bank authorization failed");
+                      status = confirmed.setupIntent?.status;
+                    }
+                    if (status !== "succeeded" && status !== "requires_action") {
+                      throw new Error("Bank account was not verified. The fiat balance is unchanged.");
+                    }
+                    const done = await fetch("/api/wallet/fiat/instant/complete", {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        setupIntentId: session.setupIntentId,
+                        authorized: instantAuthorized,
+                      }),
+                    });
+                    const finished = await done.json();
+                    if (!done.ok) throw new Error(finished.error || "Instant bank connect failed");
+                    setState(finished.state);
+                    setNote(
+                      finished.state?.bank?.status === "verified"
+                        ? "Bank account verified."
+                        : "This bank needs micro-deposit verification before it is connected.",
+                    );
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Instant bank connect failed");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <h2 className="font-display text-lg text-white">Connect bank instantly</h2>
+                <p className="text-xs text-slate-400">
+                  Sign in to the bank with Stripe. A supported account can be verified during this step. If the bank cannot be verified instantly, Stripe falls back to micro-deposits.
+                </p>
+                <input className="w-full rounded-lg border border-nexus-border bg-black/40 px-3 py-2 text-sm" placeholder="Account holder name" value={holderName} onChange={(e) => setHolderName(e.target.value)} required />
+                <label className="flex items-start gap-2 text-xs text-slate-300">
+                  <input type="checkbox" checked={instantAuthorized} onChange={(e) => setInstantAuthorized(e.target.checked)} />
+                  <span>I authorize Nexus to connect this bank account and to debit deposits I approve after it is verified.</span>
+                </label>
+                <button disabled={busy || !instantAuthorized} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm text-white disabled:opacity-50">
+                  Connect instantly
+                </button>
+              </form>
+            ) : null}
+
+            {bankStatus === "none" || bankStatus === "failed" ? (
+              <form
+                className="panel space-y-3 p-4"
+                onSubmit={async (event) => {
+                  event.preventDefault();
                   const result = await post("/api/wallet/fiat/connect", {
                     holderName,
                     accountType,
@@ -251,7 +366,10 @@ export function NexusFiatWindow() {
               >
                 <h2 className="font-display text-lg text-white">Verify micro-deposits</h2>
                 <p className="text-xs text-slate-400">
-                  Account ending {state?.bank.accountLast4}. Routing ending {state?.bank.routingLast4}.
+                  Account ending {state?.bank.accountLast4}.
+                  {state?.bank.routingLast4 && /^\d{4}$/.test(state.bank.routingLast4)
+                    ? ` Routing ending ${state.bank.routingLast4}.`
+                    : ""}
                   {state?.bank.arrivalAt ? ` Expected arrival: ${state.bank.arrivalAt}.` : " Wait until the deposits appear in the bank account."}
                 </p>
                 {state?.bank.microdepositType === "descriptor_code" ? (

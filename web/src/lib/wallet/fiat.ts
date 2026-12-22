@@ -13,10 +13,15 @@ import { writeAudit } from "./audit";
 import type { WalletChain } from "./config";
 import { getOrCreateRuntimeSecret, newId } from "./crypto";
 import {
+  createInstantSetupIntent,
   createStripeAchDeposit,
+  createStripeCustomer,
   fiatRailReady,
+  instantBankReady,
   readStripePayment,
+  readStripeSetupIntent,
   startStripeMicrodeposits,
+  stripePublishableKey,
   verifyStripeMicrodeposits,
 } from "./fiat-rail";
 import { listUserAccounts } from "./portfolio";
@@ -29,6 +34,7 @@ export type FiatBankStatus =
 
 export type FiatPublicState = {
   railReady: boolean;
+  instantReady: boolean;
   railNote: string;
   availableUsd: string;
   pendingUsd: string;
@@ -212,11 +218,15 @@ export async function getFiatState(user: WalletUser): Promise<FiatPublicState> {
     [user.id],
   );
   const railReady = fiatRailReady();
+  const instantReady = instantBankReady();
   return {
     railReady,
-    railNote: railReady
-      ? "Manual bank connect uses Stripe ACH. Micro-deposits are not instant. Stripe says they usually appear in 1 to 2 business days. A fiat deposit stays pending until Stripe reports it settled, which Stripe says typically takes about 4 business days."
-      : "No bank rail is configured, so Nexus cannot send micro-deposits, verify a bank account, or pull a fiat deposit. The fiat balance stays $0.00.",
+    instantReady,
+    railNote: instantReady
+      ? "Instant connect uses Stripe Financial Connections. You sign in to the bank, and a supported account can be verified during that step. Manual micro-deposits are the fallback and usually take 1 to 2 business days. A fiat deposit stays pending until Stripe reports it settled, which Stripe says typically takes about 4 business days."
+      : railReady
+        ? "The Stripe secret key is set, but instant connect also needs the Stripe publishable key. Manual micro-deposits are not instant and usually take 1 to 2 business days. A fiat deposit stays pending until Stripe reports it settled."
+        : "No bank rail is configured, so Nexus cannot instantly connect a bank, send micro-deposits, or pull a fiat deposit. The fiat balance stays $0.00.",
     availableUsd: formatCents(money.available),
     pendingUsd: formatCents(money.pending),
     bank: {
@@ -500,7 +510,140 @@ export async function buyCryptoFromFiat(input: {
   };
 }
 
+export async function startInstantBankConnect(input: {
+  user: WalletUser;
+  holderName: string;
+  authorized: boolean;
+}): Promise<{ clientSecret: string; publishableKey: string; setupIntentId: string }> {
+  if (!input.authorized) {
+    throw new Error("Authorize the bank connection before instant connect can start");
+  }
+  const holderName = input.holderName.trim();
+  if (holderName.length < 2 || holderName.length > 80) {
+    throw new Error("Enter the account holder name");
+  }
+  if (!instantBankReady()) {
+    throw new Error(
+      "Instant bank connect is unavailable. Stripe keys are not configured, so the bank was not connected and the fiat balance is unchanged.",
+    );
+  }
+  const existing = await bankRow(input.user.id);
+  if (existing?.status === "verified" || existing?.status === "awaiting_microdeposits") {
+    throw new Error("Disconnect the current bank account before connecting another");
+  }
+  const customerId = await createStripeCustomer({
+    email: input.user.email,
+    holderName,
+    userId: input.user.id,
+  });
+  const setup = await createInstantSetupIntent({
+    customerId,
+    userId: input.user.id,
+  });
+  await sql(
+    `insert into fiat_instant_setups (user_id, customer_id, setup_intent_id, holder_name)
+     values ($1, $2, $3, $4)
+     on conflict (user_id) do update set
+       customer_id = excluded.customer_id,
+       setup_intent_id = excluded.setup_intent_id,
+       holder_name = excluded.holder_name,
+       created_at = NOW()`,
+    [input.user.id, customerId, setup.setupIntentId, holderName],
+  );
+  return {
+    clientSecret: setup.clientSecret,
+    publishableKey: stripePublishableKey(),
+    setupIntentId: setup.setupIntentId,
+  };
+}
+
+export async function completeInstantBankConnect(input: {
+  user: WalletUser;
+  setupIntentId: string;
+  authorized: boolean;
+  ip?: string | null;
+}): Promise<FiatPublicState> {
+  if (!input.authorized) {
+    throw new Error("Authorize the bank connection before it can be saved");
+  }
+  if (!instantBankReady()) {
+    throw new Error("Instant bank connect is unavailable. The bank was not connected.");
+  }
+  const pending = await sql<{
+    customer_id: string;
+    setup_intent_id: string;
+    holder_name: string;
+  }>(
+    `select customer_id, setup_intent_id, holder_name
+     from fiat_instant_setups where user_id = $1`,
+    [input.user.id],
+  );
+  const session = pending[0];
+  if (!session || session.setup_intent_id !== input.setupIntentId) {
+    throw new Error("No instant bank connect is waiting to finish");
+  }
+  const snapshot = await readStripeSetupIntent(session.setup_intent_id);
+  if (snapshot.customerId !== session.customer_id || snapshot.userId !== input.user.id) {
+    throw new Error("Instant bank connect did not match this account");
+  }
+  if (!snapshot.paymentMethodId || !snapshot.accountLast4) {
+    throw new Error("Instant bank connect did not return a verified bank account");
+  }
+
+  let status: "verified" | "awaiting_microdeposits";
+  if (snapshot.status === "succeeded") status = "verified";
+  else if (snapshot.status === "requires_action" && snapshot.microdepositType) {
+    status = "awaiting_microdeposits";
+  } else {
+    throw new Error("Bank account was not verified. The fiat balance is unchanged.");
+  }
+
+  const secret = await getOrCreateRuntimeSecret("fiat_encryption_key");
+  const encrypted = encryptBank(
+    JSON.stringify({ paymentMethodId: snapshot.paymentMethodId }),
+    encryptionKey(secret),
+  );
+  await sql(`delete from fiat_bank_accounts where user_id = $1`, [input.user.id]);
+  await sql(
+    `insert into fiat_bank_accounts (
+       id, user_id, holder_name, account_type, account_last4, routing_last4,
+       ciphertext, iv, auth_tag, status, provider, provider_customer_id,
+       provider_payment_method_id, provider_setup_id, microdeposit_type,
+       arrival_at, verified_at, updated_at
+     ) values (
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'stripe', $11, $12, $13, $14,
+       $15, case when $10 = 'verified' then NOW() else null end, NOW()
+     )`,
+    [
+      newId("bnk"),
+      input.user.id,
+      snapshot.holderName || session.holder_name,
+      snapshot.accountType === "savings" ? "savings" : "checking",
+      snapshot.accountLast4,
+      snapshot.routingLast4 ?? "link",
+      encrypted.ciphertext,
+      encrypted.iv,
+      encrypted.authTag,
+      status,
+      session.customer_id,
+      snapshot.paymentMethodId,
+      session.setup_intent_id,
+      snapshot.microdepositType,
+      snapshot.arrivalAt,
+    ],
+  );
+  await sql(`delete from fiat_instant_setups where user_id = $1`, [input.user.id]);
+  await writeAudit({
+    userId: input.user.id,
+    action: status === "verified" ? "fiat_bank_instant_verified" : "fiat_bank_microdeposits",
+    detail: { accountLast4: snapshot.accountLast4, status },
+    ip: input.ip,
+  });
+  return getFiatState(input.user);
+}
+
 export async function disconnectBank(user: WalletUser): Promise<FiatPublicState> {
+  await sql(`delete from fiat_instant_setups where user_id = $1`, [user.id]);
   await sql(`delete from fiat_bank_accounts where user_id = $1`, [user.id]);
   await writeAudit({
     userId: user.id,

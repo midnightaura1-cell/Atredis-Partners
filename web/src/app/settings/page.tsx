@@ -15,7 +15,7 @@ export default function SettingsPage() {
             <li>Optional overrides via ETH_RPC_URL, SOLANA_RPC_URL, COSMOS_HUB_REST, OSMOSIS_REST, CELESTIA_REST, INJECTIVE_REST.</li>
             <li>PostgreSQL persists snapshots, the audit archive, public wallet addresses, and encrypted server-side signing material. Private keys are never returned by APIs.</li>
             <li>Wallet reads and transfers use mainnet public RPCs. Cosmos bank and IBC sends require explicit approval and are not marked end-to-end verified.</li>
-            <li>Nexus Fiat sends micro-deposits and pulls deposits only when STRIPE_SECRET_KEY is configured. A typed amount is never treated as a settled fiat balance.</li>
+            <li>Nexus Fiat connects a bank instantly only when STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY are configured. Manual micro-deposits are not instant. A typed amount is never treated as a settled fiat balance.</li>
           </ul>
         </section>
         <section className="panel space-y-3 p-5 text-sm text-slate-300">

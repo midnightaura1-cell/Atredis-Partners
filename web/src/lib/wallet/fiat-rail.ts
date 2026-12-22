@@ -33,6 +33,19 @@ export function fiatRailReady(): boolean {
   return stripeSecretKey() !== "";
 }
 
+export function stripePublishableKey(): string {
+  const key =
+    process.env.STRIPE_PUBLISHABLE_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ||
+    "";
+  if (key.startsWith("pk_test_") || key.startsWith("pk_live_")) return key;
+  return "";
+}
+
+export function instantBankReady(): boolean {
+  return fiatRailReady() && stripePublishableKey() !== "";
+}
+
 function formBody(fields: Record<string, string>, repeated?: Array<[string, string]>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(fields)) params.set(key, value);
@@ -231,4 +244,103 @@ export async function readStripePayment(paymentIntentId: string): Promise<Stripe
     `/payment_intents/${encodeURIComponent(paymentIntentId)}`,
   );
   return { id: String(intent.id ?? paymentIntentId), status: String(intent.status ?? "") };
+}
+
+export async function createStripeCustomer(input: {
+  email: string;
+  holderName: string;
+  userId: string;
+}): Promise<string> {
+  const customer = await stripeRequest("POST", "/customers", {
+    email: input.email,
+    name: input.holderName,
+    "metadata[nexus_user_id]": input.userId,
+  });
+  const customerId = String(customer.id ?? "");
+  if (!customerId.startsWith("cus_")) {
+    throw new Error("Bank rail did not create a customer");
+  }
+  return customerId;
+}
+
+export async function createInstantSetupIntent(input: {
+  customerId: string;
+  userId: string;
+}): Promise<{ setupIntentId: string; clientSecret: string }> {
+  const intent = await stripeRequest(
+    "POST",
+    "/setup_intents",
+    {
+      customer: input.customerId,
+      "payment_method_types[0]": "us_bank_account",
+      "payment_method_options[us_bank_account][verification_method]": "automatic",
+      "payment_method_options[us_bank_account][financial_connections][permissions][0]":
+        "payment_method",
+      "metadata[nexus_user_id]": input.userId,
+    },
+  );
+  const setupIntentId = String(intent.id ?? "");
+  const clientSecret = String(intent.client_secret ?? "");
+  if (!setupIntentId.startsWith("seti_") || !clientSecret.startsWith(`${setupIntentId}_secret_`)) {
+    throw new Error("Bank rail did not start instant bank connect");
+  }
+  return { setupIntentId, clientSecret };
+}
+
+export type StripeSetupSnapshot = {
+  id: string;
+  status: string;
+  customerId: string;
+  userId: string;
+  paymentMethodId: string | null;
+  accountLast4: string | null;
+  routingLast4: string | null;
+  accountType: string | null;
+  holderName: string | null;
+  microdepositType: StripeMicrodepositType | null;
+  arrivalAt: string | null;
+};
+
+export async function readStripeSetupIntent(setupIntentId: string): Promise<StripeSetupSnapshot> {
+  const intent = await stripeRequest(
+    "GET",
+    `/setup_intents/${encodeURIComponent(setupIntentId)}?expand[]=payment_method`,
+  );
+  let paymentMethod = intent.payment_method;
+  if (typeof paymentMethod === "string" && paymentMethod.startsWith("pm_")) {
+    paymentMethod = await stripeRequest(
+      "GET",
+      `/payment_methods/${encodeURIComponent(paymentMethod)}`,
+    );
+  }
+  const method =
+    paymentMethod && typeof paymentMethod === "object"
+      ? (paymentMethod as Record<string, unknown>)
+      : null;
+  const bank =
+    method?.us_bank_account && typeof method.us_bank_account === "object"
+      ? (method.us_bank_account as Record<string, unknown>)
+      : null;
+  const billing =
+    method?.billing_details && typeof method.billing_details === "object"
+      ? (method.billing_details as Record<string, unknown>)
+      : null;
+  const metadata =
+    intent.metadata && typeof intent.metadata === "object"
+      ? (intent.metadata as Record<string, unknown>)
+      : {};
+  const routing = typeof bank?.routing_number === "string" ? bank.routing_number : "";
+  return {
+    id: String(intent.id ?? setupIntentId),
+    status: String(intent.status ?? ""),
+    customerId: String(intent.customer ?? ""),
+    userId: String(metadata.nexus_user_id ?? ""),
+    paymentMethodId: method ? String(method.id ?? "") || null : typeof paymentMethod === "string" ? paymentMethod : null,
+    accountLast4: typeof bank?.last4 === "string" ? bank.last4 : null,
+    routingLast4: routing.length >= 4 ? routing.slice(-4) : null,
+    accountType: typeof bank?.account_type === "string" ? bank.account_type : null,
+    holderName: typeof billing?.name === "string" ? billing.name : null,
+    microdepositType: microdepositType(intent),
+    arrivalAt: arrivalAt(intent),
+  };
 }

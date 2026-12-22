@@ -7,7 +7,7 @@ import {
   parseUsdToCents,
   routingNumberValid,
 } from "./fiat";
-import { fiatRailReady, stripeSecretKey } from "./fiat-rail";
+import { fiatRailReady, instantBankReady, stripePublishableKey, stripeSecretKey } from "./fiat-rail";
 
 describe("nexus fiat rails", () => {
   it("accepts a routing number only when the ABA checksum matches", () => {
@@ -43,5 +43,24 @@ describe("nexus fiat rails", () => {
     expect(fiatRailReady()).toBe(false);
     if (previous === undefined) delete process.env.STRIPE_SECRET_KEY;
     else process.env.STRIPE_SECRET_KEY = previous;
+  });
+
+  it("keeps instant bank connect closed without both Stripe keys", () => {
+    const previousSecret = process.env.STRIPE_SECRET_KEY;
+    const previousPublishable = process.env.STRIPE_PUBLISHABLE_KEY;
+    delete process.env.STRIPE_SECRET_KEY;
+    delete process.env.STRIPE_PUBLISHABLE_KEY;
+    delete process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+    expect(instantBankReady()).toBe(false);
+    process.env.STRIPE_SECRET_KEY = "sk_test_example";
+    process.env.STRIPE_PUBLISHABLE_KEY = "sk_test_not_publishable";
+    expect(stripePublishableKey()).toBe("");
+    expect(instantBankReady()).toBe(false);
+    process.env.STRIPE_PUBLISHABLE_KEY = "pk_test_example";
+    expect(instantBankReady()).toBe(true);
+    if (previousSecret === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = previousSecret;
+    if (previousPublishable === undefined) delete process.env.STRIPE_PUBLISHABLE_KEY;
+    else process.env.STRIPE_PUBLISHABLE_KEY = previousPublishable;
   });
 });
