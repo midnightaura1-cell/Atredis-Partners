@@ -87,7 +87,7 @@ export function OverviewDashboard({
               </div>
             </div>
             <div>
-              <div className="text-slate-500">IBC clients (Hub sample)</div>
+              <div className="text-slate-500">IBC clients (Hub)</div>
               <div className="metric mt-1 text-xl text-white">
                 {overview.ibcClients.available
                   ? formatNumber(overview.ibcClients.count)

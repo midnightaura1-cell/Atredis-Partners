@@ -146,6 +146,37 @@ export async function fetchCosmosBundle(): Promise<
   }
 }
 
+export type IbcClientStatesResponse = {
+  pagination?: { total?: string; next_key?: string | null };
+  client_states?: unknown[];
+};
+
+/**
+ * Cosmos SDK returns pagination.total "0" unless count_total is requested.
+ * Prefer a positive total. If total is missing or zero while clients are
+ * present, count a complete page instead of reporting a fabricated zero.
+ */
+export function ibcClientCountFromResponse(
+  body: IbcClientStatesResponse,
+): number | null {
+  const parsedTotal = body.pagination?.total
+    ? Number.parseInt(body.pagination.total, 10)
+    : Number.NaN;
+  if (Number.isFinite(parsedTotal) && parsedTotal > 0) {
+    return parsedTotal;
+  }
+
+  const states = body.client_states ?? [];
+  const nextKey = body.pagination?.next_key;
+  if (states.length > 0 && !nextKey) {
+    return states.length;
+  }
+  if (parsedTotal === 0 && states.length === 0) {
+    return 0;
+  }
+  return null;
+}
+
 export async function fetchIbcClientStates(restBase?: string): Promise<{
   available: boolean;
   count: number | null;
@@ -156,26 +187,24 @@ export async function fetchIbcClientStates(restBase?: string): Promise<{
     restBase?.trim() ||
     process.env.COSMOS_HUB_REST?.trim() ||
     "https://cosmos-rest.publicnode.com";
-  const url = `${rest.replace(/\/$/, "")}/ibc/core/client/v1/client_states?pagination.limit=1`;
+  const url = `${rest.replace(/\/$/, "")}/ibc/core/client/v1/client_states?pagination.limit=1&pagination.count_total=true`;
   try {
     const res = await fetchWithTimeout(url, {
-      timeoutMs: 4000,
+      timeoutMs: 12000,
       revalidate: 60,
       headers: { accept: "application/json" },
     });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    const body = (await res.json()) as {
-      pagination?: { total?: string };
-      client_states?: unknown[];
-    };
-    const total = body.pagination?.total
-      ? Number.parseInt(body.pagination.total, 10)
-      : null;
+    const body = (await res.json()) as IbcClientStatesResponse;
+    const count = ibcClientCountFromResponse(body);
+    if (count == null) {
+      throw new Error("IBC client total unavailable from pagination response");
+    }
     return {
       available: true,
-      count: Number.isFinite(total as number) ? total : null,
+      count,
       source: url,
     };
   } catch (error) {

@@ -13,7 +13,7 @@ import type {
 } from "./types";
 
 const CFG = CHAIN_CONFIGS.bitcoin;
-const NETWORK = bitcoin.networks.testnet;
+const NETWORK = bitcoin.networks.bitcoin;
 
 type Utxo = {
   txid: string;
@@ -73,7 +73,7 @@ export const bitcoinWalletAdapter: WalletChainAdapter = {
   },
 
   async estimateFee(): Promise<FeeEstimate> {
-    const source = "https://mempool.space/testnet/api/v1/fees/recommended";
+    const source = "https://mempool.space/api/v1/fees/recommended";
     try {
       const fees = await getJson<{ halfHourFee: number }>(source);
       // Rough 1-in 2-out P2WPKH estimate (~140 vB) using live sat/vB.
@@ -115,7 +115,7 @@ export const bitcoinWalletAdapter: WalletChainAdapter = {
       if (gathered >= input.amountAtomic + feeAtomic) break;
     }
     if (gathered < input.amountAtomic + feeAtomic) {
-      throw new Error("Insufficient confirmed Bitcoin testnet balance");
+      throw new Error("Insufficient confirmed Bitcoin balance");
     }
     const change = gathered - input.amountAtomic - feeAtomic;
     const psbt = new bitcoin.Psbt({ network: NETWORK });

@@ -1,11 +1,11 @@
 /**
  * Turnkey React Wallet Kit helpers.
- * Maps live kit accounts to Nexus testnet chains. Never invents addresses.
+ * Maps live kit accounts to Nexus mainnet chains. Never invents addresses.
  */
 import {
   CHAIN_CONFIGS,
   MAINNET_TRANSFERS_ENABLED,
-  assertTestnetOnly,
+  assertWalletNetwork,
   type WalletChain,
 } from "./config";
 import { validateAddress } from "./address";
@@ -18,7 +18,7 @@ export {
   KIT_CREATE_ACCOUNTS,
   KIT_WALLET_NAME,
   chainFromAddressFormat,
-  isMainnetBitcoinFormat,
+  isTestnetBitcoinFormat,
   missingKitAccounts,
   transactionTypeForChain,
 } from "./kit-accounts";
@@ -76,13 +76,13 @@ export async function liveBalancesForAccounts(
       : null;
 
   return {
-    networkMode: "testnet" as const,
+    networkMode: "mainnet" as const,
     mainnetTransfersEnabled: MAINNET_TRANSFERS_ENABLED,
     balances,
     totalUsd,
     marketsAvailable: markets.available,
     disclaimer:
-      "Balances come only from Turnkey wallet accounts and live testnet RPCs. Nothing is fabricated. Mainnet transfers remain disabled.",
+      "Balances come only from Turnkey wallet accounts and live mainnet RPCs. Nothing is fabricated.",
   };
 }
 
@@ -92,8 +92,8 @@ export async function prepareKitTransfer(input: {
   to: string;
   amount: string;
 }) {
-  if (MAINNET_TRANSFERS_ENABLED) {
-    throw new Error("Unexpected mainnet enablement");
+  if (!MAINNET_TRANSFERS_ENABLED) {
+    throw new Error("Mainnet transfers are disabled");
   }
   if (input.chain === "cosmos") {
     throw new Error(
@@ -101,7 +101,7 @@ export async function prepareKitTransfer(input: {
     );
   }
   const cfg = CHAIN_CONFIGS[input.chain];
-  assertTestnetOnly(input.chain, cfg.network);
+  assertWalletNetwork(input.chain, cfg.network);
   validateAddress(input.chain, input.from);
   validateAddress(input.chain, input.to);
   if (input.from.trim() === input.to.trim()) {
@@ -145,8 +145,8 @@ export async function broadcastKitSigned(input: {
   chain: WalletChain;
   signedTransaction: string;
 }) {
-  if (MAINNET_TRANSFERS_ENABLED) {
-    throw new Error("Unexpected mainnet enablement");
+  if (!MAINNET_TRANSFERS_ENABLED) {
+    throw new Error("Mainnet transfers are disabled");
   }
   if (input.chain === "cosmos") {
     throw new Error(
@@ -154,7 +154,7 @@ export async function broadcastKitSigned(input: {
     );
   }
   const cfg = CHAIN_CONFIGS[input.chain];
-  assertTestnetOnly(input.chain, cfg.network);
+  assertWalletNetwork(input.chain, cfg.network);
   const signed = input.signedTransaction.trim();
   if (!signed) throw new Error("Signed transaction is required");
   return getWalletAdapter(input.chain).broadcastSigned(signed);

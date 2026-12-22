@@ -1,3 +1,4 @@
+import * as bitcoin from "bitcoinjs-lib";
 import { PublicKey } from "@solana/web3.js";
 import { bech32 } from "bech32";
 import type { WalletChain } from "./config";
@@ -8,11 +9,11 @@ export function validateAddress(chain: WalletChain, address: string): void {
 
   switch (chain) {
     case "bitcoin": {
-      // Testnet only: tb1…, m/n…, or 2…
-      const ok =
-        /^tb1[ac-hj-np-z02-9]{11,71}$/i.test(value) ||
-        /^[mn2][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(value);
-      if (!ok) throw new Error("Invalid Bitcoin testnet address");
+      try {
+        bitcoin.address.toOutputScript(value, bitcoin.networks.bitcoin);
+      } catch {
+        throw new Error("Invalid Bitcoin mainnet address");
+      }
       return;
     }
     case "ethereum": {

@@ -103,7 +103,7 @@ export const solanaWalletAdapter: WalletChainAdapter = {
     }
     const feeAtomic = BigInt(fee.feeAtomic);
     if (balance < input.amountAtomic + feeAtomic) {
-      throw new Error("Insufficient Solana devnet balance for amount + fee");
+      throw new Error("Insufficient Solana balance for amount + fee");
     }
     const latest = await conn.getLatestBlockhash();
     const tx = new Transaction({

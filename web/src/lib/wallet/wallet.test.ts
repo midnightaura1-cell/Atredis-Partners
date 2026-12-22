@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validateAddress } from "./address";
 import { formatAtomic, parseDecimalToAtomic } from "./amounts";
 import {
-  assertTestnetOnly,
+  assertWalletNetwork,
   MAINNET_TRANSFERS_ENABLED,
   turnkeyConfigured,
   turnkeyKitPublicConfig,
@@ -10,16 +10,20 @@ import {
 import { hashPassword, verifyPassword } from "./crypto";
 import {
   chainFromAddressFormat,
-  isMainnetBitcoinFormat,
+  isTestnetBitcoinFormat,
   missingKitAccounts,
   transactionTypeForChain,
 } from "./kit-accounts";
 
 describe("wallet safety rails", () => {
-  it("keeps mainnet transfers disabled", () => {
-    expect(MAINNET_TRANSFERS_ENABLED).toBe(false);
-    expect(() => assertTestnetOnly("ethereum", "ethereum-sepolia")).not.toThrow();
-    expect(() => assertTestnetOnly("ethereum", "ethereum-mainnet")).toThrow();
+  it("allows mainnet wallet networks and rejects testnets", () => {
+    expect(MAINNET_TRANSFERS_ENABLED).toBe(true);
+    expect(() => assertWalletNetwork("ethereum", "ethereum-mainnet")).not.toThrow();
+    expect(() => assertWalletNetwork("bitcoin", "bitcoin-mainnet")).not.toThrow();
+    expect(() => assertWalletNetwork("solana", "solana-mainnet")).not.toThrow();
+    expect(() => assertWalletNetwork("cosmos", "cosmoshub-4")).not.toThrow();
+    expect(() => assertWalletNetwork("ethereum", "ethereum-sepolia")).toThrow();
+    expect(() => assertWalletNetwork("bitcoin", "bitcoin-testnet")).toThrow();
   });
 
   it("does not invent Turnkey configuration", () => {
@@ -42,17 +46,17 @@ describe("wallet safety rails", () => {
     }
   });
 
-  it("maps only supported testnet address formats", () => {
+  it("maps only supported mainnet address formats", () => {
     expect(chainFromAddressFormat("ADDRESS_FORMAT_ETHEREUM")).toBe("ethereum");
     expect(chainFromAddressFormat("ADDRESS_FORMAT_SOLANA")).toBe("solana");
     expect(chainFromAddressFormat("ADDRESS_FORMAT_COSMOS")).toBe("cosmos");
-    expect(chainFromAddressFormat("ADDRESS_FORMAT_BITCOIN_TESTNET_P2WPKH")).toBe(
+    expect(chainFromAddressFormat("ADDRESS_FORMAT_BITCOIN_MAINNET_P2WPKH")).toBe(
       "bitcoin",
     );
-    expect(chainFromAddressFormat("ADDRESS_FORMAT_BITCOIN_MAINNET_P2WPKH")).toBe(
+    expect(chainFromAddressFormat("ADDRESS_FORMAT_BITCOIN_TESTNET_P2WPKH")).toBe(
       null,
     );
-    expect(isMainnetBitcoinFormat("ADDRESS_FORMAT_BITCOIN_MAINNET_P2WPKH")).toBe(
+    expect(isTestnetBitcoinFormat("ADDRESS_FORMAT_BITCOIN_TESTNET_P2WPKH")).toBe(
       true,
     );
   });
@@ -69,10 +73,10 @@ describe("wallet safety rails", () => {
     ).not.toThrow();
     expect(() => validateAddress("ethereum", "not-an-address")).toThrow();
     expect(() =>
-      validateAddress("bitcoin", "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"),
+      validateAddress("bitcoin", "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"),
     ).not.toThrow();
     expect(() =>
-      validateAddress("bitcoin", "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"),
+      validateAddress("bitcoin", "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"),
     ).toThrow();
   });
 

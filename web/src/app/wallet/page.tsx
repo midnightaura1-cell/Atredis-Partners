@@ -4,7 +4,7 @@ import { WalletKitGate } from "@/components/wallet/WalletKitGate";
 export default function WalletPage() {
   return (
     <AppShell
-      alertNote="Wallet operations use testnet only. Mainnet transfers remain disabled."
+      alertNote="Wallet operations use mainnet. Transfers still require explicit approval. Cosmos sends stay disabled until signing is verified."
     >
       <WalletKitGate />
     </AppShell>

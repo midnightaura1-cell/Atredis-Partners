@@ -5,7 +5,7 @@ import {
   type Hex,
   serializeTransaction,
 } from "viem";
-import { sepolia } from "viem/chains";
+import { mainnet } from "viem/chains";
 import { formatAtomic } from "../amounts";
 import { CHAIN_CONFIGS } from "../config";
 import { mpcProvider } from "../turnkey";
@@ -22,7 +22,7 @@ const CFG = CHAIN_CONFIGS.ethereum;
 
 function client() {
   return createPublicClient({
-    chain: sepolia,
+    chain: mainnet,
     transport: http(CFG.rpcUrl),
   });
 }
@@ -106,10 +106,10 @@ export const ethereumWalletAdapter: WalletChainAdapter = {
     const maxPriorityFeePerGas = fees.maxPriorityFeePerGas ?? parseGwei("1");
     const feeAtomic = gas * maxFeePerGas;
     if (balance < input.amountAtomic + feeAtomic) {
-      throw new Error("Insufficient Sepolia ETH balance for amount + fee");
+      throw new Error("Insufficient ETH balance for amount + fee");
     }
     const unsigned = serializeTransaction({
-      chainId: sepolia.id,
+      chainId: mainnet.id,
       type: "eip1559",
       nonce,
       to: input.to as Hex,
@@ -123,7 +123,7 @@ export const ethereumWalletAdapter: WalletChainAdapter = {
       feeAtomic: feeAtomic.toString(),
       feeDisplay: formatAtomic(feeAtomic, 18),
       feeAsset: "ETH",
-      metadata: { nonce, gas: gas.toString(), chainId: sepolia.id },
+      metadata: { nonce, gas: gas.toString(), chainId: mainnet.id },
     };
   },
 
